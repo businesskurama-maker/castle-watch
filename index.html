@@ -149,6 +149,9 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
 .shopx .rw{display:flex;gap:8px;flex-wrap:wrap}.shopx .rw .big{flex:1}
 .shopx .li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 4px;border-top:1px solid rgba(255,255,255,.1);font-size:13.5px;color:var(--stone)}.shopx .li b{color:var(--ink)}.shopx .li .sp{flex:1}.shopx .li button{min-height:36px;font-size:14px;padding:4px 10px}
 .st-pending{color:var(--gold2)}.st-approved{color:var(--ok)}.st-rejected{color:#ff8a80}
+#menu .wb{grid-template-columns:1fr 1fr}
+#wmMap{height:min(44vh,280px);border-radius:8px;margin:0 0 8px;background:#1a2030;z-index:0}
+.shopx .li input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0}.shopx label.li{cursor:pointer}.shopx small{color:var(--mute)}
 .title .cr{color:#7f89ad;font-size:11.5px;margin:0}
 .rot{position:absolute;z-index:8;left:50%;bottom:10px;transform:translateX(-50%);padding:6px 12px;font-size:12.5px;display:none;white-space:nowrap}
 @media (orientation:portrait) and (max-width:700px){.rot{display:block}.hb span{display:none}.hb{min-width:44px}.units{grid-template-columns:repeat(2,minmax(0,1fr))}.res .lg{display:none}}
@@ -169,6 +172,7 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
       <span class="chip gold" id="hGoldC" role="button" tabindex="0" title="Gold in the stash. Tap to buy gold" style="cursor:pointer"><i class="coin"></i><b id="hGold">0</b><small>g</small><b class="plus" aria-hidden="true">+</b></span>
       <span class="chip" title="Men in your company"><svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="5" r="3" fill="#c9cedb"/><path d="M2.500 14.500c0-3.300 2.400-5.500 5.500-5.500s5.500 2.200 5.500 5.500z" fill="#c9cedb"/></svg><b id="hMen">0</b><small>/20</small></span>
       <span class="chip" id="hFoodC" title="Meat in the food storage"><svg viewBox="0 0 16 16" width="15" height="15"><path d="M9.500 2.500c3 0 5 2.400 4 5.200-.9 2.500-3.800 3.300-6 2.500l-2.300 2.300" fill="#d9825a" stroke="#7a3a1e" stroke-width="1"/><circle cx="3.800" cy="13" r="1.700" fill="#f3ead8" stroke="#7a3a1e"/></svg><b id="hFood">0</b><small>/30</small></span>
+      <span class="chip" id="hLvC" title="Castle level. Reach level 3 to invade"><b id="hLv">Lv 1</b></span>
       <span class="chip" title="Day and time"><span id="hSun"><svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="3.400" fill="#ffd96b"/><path d="M8 1.500v2M8 12.500v2M1.500 8h2M12.500 8h2M3.400 3.400l1.400 1.400M11.200 11.200l1.400 1.400M3.400 12.600l1.400-1.400M11.200 4.800l1.400-1.400" stroke="#ffd96b" stroke-width="1.400" stroke-linecap="round"/></svg></span><b id="hTime">06:00</b><small id="hDay">Day 1</small></span>
     </div>
     <div id="clock" class="plate"></div>
@@ -191,7 +195,7 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
       <button class="dbtn" data-tool="erase">Erase</button><button class="dbtn" id="undo">Undo</button><button class="dbtn" id="redo">Redo</button>
       <button class="dbtn done" id="buildDone">Done</button>
     </div>
-    <div class="items" id="items"><button class="it" data-tool="wall" data-cat="s"><img alt="" data-ic="wall"><span>Wall</span><span class="pr" data-pr="wall"></span></button><button class="it" data-tool="lowwall" data-cat="s"><img alt="" data-ic="lowwall"><span>Low wall</span><span class="pr" data-pr="lowwall"></span></button><button class="it" data-tool="floor" data-cat="s"><img alt="" data-ic="floor"><span>Floor</span><span class="pr" data-pr="floor"></span></button><button class="it" data-tool="window" data-cat="s"><img alt="" data-ic="window"><span>Window</span><span class="pr" data-pr="window"></span></button><button class="it" data-tool="door" data-cat="s"><img alt="" data-ic="door"><span>Door</span><span class="pr" data-pr="door"></span></button><button class="it" data-tool="stairs" data-cat="s"><img alt="" data-ic="stairs"><span>Stairs</span><span class="pr" data-pr="stairs"></span></button><button class="it" data-tool="cell" data-cat="s"><img alt="" data-ic="cell"><span>Cell</span><span class="pr" data-pr="cell"></span></button><button class="it" data-tool="kitchen" data-cat="r"><img alt="" data-ic="kitchen"><span>Kitchen</span><span class="pr" data-pr="kitchen"></span></button><button class="it" data-tool="storage" data-cat="r"><img alt="" data-ic="storage"><span>Food storage</span><span class="pr" data-pr="storage"></span></button><button class="it" data-tool="dining" data-cat="r"><img alt="" data-ic="dining"><span>Dining table</span><span class="pr" data-pr="dining"></span></button><button class="it" data-tool="kroom" data-cat="r"><img alt="" data-ic="kroom"><span>King's room</span><span class="pr" data-pr="kroom"></span></button><button class="it" data-tool="stash" data-cat="r"><img alt="" data-ic="stash"><span>Move stash</span><span class="pr" data-pr="stash"></span></button><button class="it" data-tool="throne" data-cat="r"><img alt="" data-ic="throne"><span>Move throne</span><span class="pr" data-pr="throne"></span></button><button class="it" data-tool="water" data-cat="l"><img alt="" data-ic="water"><span>Lake</span><span class="pr" data-pr="water"></span></button><button class="it" data-tool="tree" data-cat="l"><img alt="" data-ic="tree"><span>Tree</span><span class="pr" data-pr="tree"></span></button><button class="it" data-tool="bush" data-cat="l"><img alt="" data-ic="bush"><span>Bush</span><span class="pr" data-pr="bush"></span></button><button class="it" data-tool="grass" data-cat="l"><img alt="" data-ic="grass"><span>Grass</span><span class="pr" data-pr="grass"></span></button><button class="it" data-tool="farm" data-cat="l"><img alt="" data-ic="farm"><span>Field</span><span class="pr" data-pr="farm"></span></button><button class="it" data-tool="bridge" data-cat="l"><img alt="" data-ic="bridge"><span>Bridge</span><span class="pr" data-pr="bridge"></span></button></div>
+    <div class="items" id="items"><button class="it" data-tool="wall" data-cat="s"><img alt="" data-ic="wall"><span>Wall</span><span class="pr" data-pr="wall"></span></button><button class="it" data-tool="lowwall" data-cat="s"><img alt="" data-ic="lowwall"><span>Low wall</span><span class="pr" data-pr="lowwall"></span></button><button class="it" data-tool="floor" data-cat="s"><img alt="" data-ic="floor"><span>Floor</span><span class="pr" data-pr="floor"></span></button><button class="it" data-tool="window" data-cat="s"><img alt="" data-ic="window"><span>Window</span><span class="pr" data-pr="window"></span></button><button class="it" data-tool="door" data-cat="s"><img alt="" data-ic="door"><span>Door</span><span class="pr" data-pr="door"></span></button><button class="it" data-tool="stairs" data-cat="s"><img alt="" data-ic="stairs"><span>Stairs</span><span class="pr" data-pr="stairs"></span></button><button class="it" data-tool="cell" data-cat="s"><img alt="" data-ic="cell"><span>Cell</span><span class="pr" data-pr="cell"></span></button><button class="it" data-tool="kitchen" data-cat="r"><img alt="" data-ic="kitchen"><span>Kitchen</span><span class="pr" data-pr="kitchen"></span></button><button class="it" data-tool="storage" data-cat="r"><img alt="" data-ic="storage"><span>Food storage</span><span class="pr" data-pr="storage"></span></button><button class="it" data-tool="dining" data-cat="r"><img alt="" data-ic="dining"><span>Dining table</span><span class="pr" data-pr="dining"></span></button><button class="it" data-tool="kroom" data-cat="r"><img alt="" data-ic="kroom"><span>King's room</span><span class="pr" data-pr="kroom"></span></button><button class="it" data-tool="stash" data-cat="r"><img alt="" data-ic="stash"><span>Move stash</span><span class="pr" data-pr="stash"></span></button><button class="it" data-tool="throne" data-cat="r"><img alt="" data-ic="throne"><span>Move throne</span><span class="pr" data-pr="throne"></span></button><button class="it" data-tool="gallows" data-cat="r"><img alt="" data-ic="gallows"><span>Hangman stage</span><span class="pr" data-pr="gallows"></span></button><button class="it" data-tool="water" data-cat="l"><img alt="" data-ic="water"><span>Lake</span><span class="pr" data-pr="water"></span></button><button class="it" data-tool="tree" data-cat="l"><img alt="" data-ic="tree"><span>Tree</span><span class="pr" data-pr="tree"></span></button><button class="it" data-tool="bush" data-cat="l"><img alt="" data-ic="bush"><span>Bush</span><span class="pr" data-pr="bush"></span></button><button class="it" data-tool="grass" data-cat="l"><img alt="" data-ic="grass"><span>Grass</span><span class="pr" data-pr="grass"></span></button><button class="it" data-tool="farm" data-cat="l"><img alt="" data-ic="farm"><span>Field</span><span class="pr" data-pr="farm"></span></button><button class="it" data-tool="bridge" data-cat="l"><img alt="" data-ic="bridge"><span>Bridge</span><span class="pr" data-pr="bridge"></span></button></div>
     <p class="bhint" id="bhint"></p>
   </div>
   <aside class="drawer plate" id="drawer" aria-label="Company and journal">
@@ -204,7 +208,7 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
     <div class="wb"><div class="units" id="units"></div></div></div></div>
   <div class="veil" id="menu" hidden><div class="win sm plate" role="dialog" aria-label="Menu">
     <div class="wh"><h2>Castle Watch</h2><button class="x" data-close aria-label="Close">×</button></div>
-    <div class="wb"><button class="big pri" id="mBuy">Buy gold</button><button class="big" id="mOwner" hidden>Purchases (owner)</button><button class="big" id="mHelp">How to play</button><button class="big" id="mPrices">Price list</button><button class="big" id="mFull">Full screen</button><button class="big" id="mAbout">About the game</button><button class="big dan" id="mNew">New game</button></div></div></div>
+    <div class="wb"><button class="big pri" id="mWorld">World map · Invade</button><button class="big" id="mPris">Prisoners</button><button class="big pri" id="mBuy">Buy gold</button><button class="big" id="mOwner" hidden>Purchases (owner)</button><button class="big" id="mHelp">How to play</button><button class="big" id="mPrices">Price list</button><button class="big" id="mFull">Full screen</button><button class="big" id="mAbout">About the game</button><button class="big dan" id="mNew">New game</button></div></div></div>
   <div class="veil" id="info" hidden><div class="win plate" role="dialog" aria-label="Information">
     <div class="wh"><h2 id="infoT"></h2><button class="x" data-close aria-label="Close">×</button></div>
     <div class="wb" id="infoB"></div></div></div>
@@ -741,10 +745,10 @@ function drawFrame(f, x, y, z = 0, bias = 0) {
 // ================= build system =================
 const BH = 26;                                        // height of one storey in pixels
 const LEVELS = { '-1': 'B1 dungeon', 0: '1F', 1: '2F', 2: '3F', 3: '4F' };
-const TOOLS = { farm: 'Field', kroom: "King's room", kbed: "King's bed", kcr: 'CR', wall: 'Wall', lowwall: 'Low wall', floor: 'Floor', window: 'Window', door: 'Door', cell: 'Cell', stairs: 'Stairs', kitchen: 'Kitchen', storage: 'Food storage', dining: 'Dining table', stash: 'Move stash', throne: 'Move throne', erase: 'Erase', water: 'Lake', tree: 'Tree', bush: 'Bush', grass: 'Grass', meadow: 'Meadow', highgrass: 'Tall grass', bridge: 'Bridge' };
+const TOOLS = { farm: 'Field', kroom: "King's room", kbed: "King's bed", kcr: 'CR', wall: 'Wall', lowwall: 'Low wall', floor: 'Floor', window: 'Window', door: 'Door', cell: 'Cell', stairs: 'Stairs', kitchen: 'Kitchen', storage: 'Food storage', dining: 'Dining table', stash: 'Move stash', throne: 'Move throne', gallows: 'Hangman stage', erase: 'Erase', water: 'Lake', tree: 'Tree', bush: 'Bush', grass: 'Grass', meadow: 'Meadow', highgrass: 'Tall grass', bridge: 'Bridge' };
 const SOLID = ['kbed', 'kcr', 'wall', 'lowwall', 'window', 'cell', 'stairs', 'kitchen', 'storage', 'dining'];
-const ROOMS = ['kitchen', 'storage', 'dining', 'kroom'], MOVABLE = ['stash', 'throne'];
-let PLACED = { stash: null, throne: null };     // tiles the player chose for the stash and the throne
+const ROOMS = ['kitchen', 'storage', 'dining', 'kroom'], MOVABLE = ['stash', 'throne', 'gallows'];
+let PLACED = { stash: null, throne: null, gallows: null };     // tiles the player chose for the stash and the throne
 let viewLevel = 3;                                       // floors shown while playing (-1 = dungeon)
 let editMode = false, editTool = 'wall', editLevel = 0, hoverTile = null, painting = false, lastPaint = null, needRebuild = true, PERCHES = [];
 const hash2 = (a, b, s) => { let n = (a * 374761393 + b * 668265263 + s * 1442695041) >>> 0; n = Math.imul(n ^ (n >>> 13), 1274126177) >>> 0; return ((n ^ (n >>> 16)) & 65535) / 65535; };
@@ -1022,7 +1026,7 @@ function rebuild() {
     const maxL = editMode ? editLevel : viewLevel;
     for (const b of list) if (b.L >= 0 && b.L <= maxL) drawBlock(b.L, b.x, b.y, b.t, false);
     for (const b of list) if (b.L === -1 && b.t === 'stairs') { const top = BUILD.get(`0,${b.x},${b.y}`) === 'floor' ? 3 : 0; box(b.x + .05, b.y + .05, b.x + .95, b.y + .95, top, top + 1, hatchTex); }
-    if (W) { W.stashAt = null; const S = stashPos(); drawStash3D(S.x, S.y, S.z, W.stash.gold > 0); { const T = thronePos(); drawThrone3D(T.x, T.y, T.z); } STASH_SIG = stashSig(); }   // the throne always stands in the castle, waiting for a king
+    if (W) { W.stashAt = null; const S = stashPos(); drawStash3D(S.x, S.y, S.z, W.stash.gold > 0); { const T = thronePos(); drawThrone3D(T.x, T.y, T.z); } if (PLACED.gallows) drawGallows3D(PLACED.gallows.x + .5, PLACED.gallows.y + .5, 0, hangCount()); STASH_SIG = stashSig(); }   // the throne always stands in the castle, waiting for a king
   }
   BLOCKED = new Set(list.filter(b => b.L === 0 && SOLID.includes(b.t)).map(b => b.x + ',' + b.y));
   const userTrees = [...TERRAIN].filter(([, t]) => t === 'tree').map(([k]) => { const [x, y] = k.split(',').map(Number); return { x: x + .5, y: y + .5, r: .42, k: 'pine', user: true }; });
@@ -1061,7 +1065,7 @@ function applyPlan(o) {
   CLEARED = new Set((Array.isArray(o) ? [] : o.cleared || []).filter(k => typeof k === 'string' && /^\d+,\d+$/.test(k)));
   BUILD = new Map(list.filter(([k, t]) => typeof k === 'string' && /^-?\d+,\d+,\d+$/.test(k) && TOOLS[t] && !LAND[t] && !MOVABLE.includes(t) && t !== 'erase'));
   TERRAIN = new Map(land.filter(([k, t]) => typeof k === 'string' && /^\d+,\d+$/.test(k) && LAND[t] && t !== 'meadow' && t !== 'highgrass'));   // light-green meadow and tall-grass tiles are gone from the game for good
-  const pl = !Array.isArray(o) && o.placed || {}; PLACED = { stash: null, throne: null };
+  const pl = !Array.isArray(o) && o.placed || {}; PLACED = { stash: null, throne: null, gallows: null };
   for (const k of MOVABLE) if (pl[k] && Number.isInteger(pl[k].x) && Number.isInteger(pl[k].y)) PLACED[k] = { x: pl[k].x, y: pl[k].y };
 }
 const planText = () => JSON.stringify({ game: 'castle-watch', v: 3, blocks: [...BUILD], terrain: [...TERRAIN], placed: PLACED });
@@ -1089,7 +1093,7 @@ const NAMES = ['Arden', 'Brin', 'Cael', 'Dara'];
 // ================= game rules: gold, prices, the starter pack =================
 const START_GOLD = 0, GOLD_K = 1, DAY_GOLD = 5, MAX_MEN = 20, FLOOR_PRICE = 480;
 const UNIT_PRICE = { archer: 100, spear: 88, sword: 58, shield: 78, elf: 280, commander: 120, farmer: 40, hunter: 90, crossbow: 140, knight: 240, assassin: 260, mage: 320, wizard: 380 };
-const PRICE = { farm: 12, kroom: 300, kbed: 120, kcr: 60, wall: 10, lowwall: 6, floor: 5, window: 14, door: 20, stairs: 30, cell: 40, kitchen: 150, storage: 120, dining: 90, stash: 0, throne: 0, water: 6, tree: 8, bush: 5, grass: 2, bridge: 25, erase: 0 };
+const PRICE = { farm: 12, kroom: 300, kbed: 120, kcr: 60, wall: 10, lowwall: 6, floor: 5, window: 14, door: 20, stairs: 30, cell: 40, kitchen: 150, storage: 120, dining: 90, stash: 0, throne: 0, gallows: 60, water: 6, tree: 8, bush: 5, grass: 2, bridge: 25, erase: 0 };
 const STARTER = [['Arden', null], ['Brin', null], ['Wren', 'sword'], ['Cael', 'sword'], ['Garret', 'spear'], ['Dara', 'spear']];
 function starterBarracks() {                            // a wide one-storey barracks: tall walls at the back, low walls in front so you can see inside
   let put = (x, y, t) => BUILD.set(`0,${x},${y}`, t);
@@ -1106,12 +1110,12 @@ function randomTerrain() {                              // a few extra pines and
   for (const [t, n] of [['tree', ri(5, 9)], ['bush', ri(5, 9)]]) for (let i = 0, k = 0; i < n && k < 300; k++) { const x = ri(0, GX - 1), y = ri(9, GY - 1); if (free(x, y) && ![...TERRAIN.keys()].some(q => Math.abs(+q.split(',')[0] - x) + Math.abs(+q.split(',')[1] - y) < 2)) { TERRAIN.set(x + ',' + y, t); i++; } }
 }
 function newGame() {
-  BUILD.clear(); TERRAIN.clear(); CLEARED.clear(); PLACED = { stash: null, throne: null }; UNDO.length = 0; REDO.length = 0;
+  BUILD.clear(); TERRAIN.clear(); CLEARED.clear(); PLACED = { stash: null, throne: null, gallows: null }; UNDO.length = 0; REDO.length = 0;
   newWorld(null); starterBarracks(); rebuild(); randomTerrain(); W.stashAt = null; rebuild();
   for (const a of W.archers) if (!walkable(a.x, a.y)) Object.assign(a, spotNear(a, 2));
   saveGame();
 }
-function saveGame() { if (!W || window.__cwLock) return; try { localStorage.setItem(GAME_KEY, JSON.stringify({ v: 1, gold: W.stash.gold, men: W.archers.map(a => ({ n: a.name, u: a.unit || null })), floors: W.floors, t: simTime, food: W.food, king: W.king ? W.king.name : null, tr: W.treasureCD })); } catch (e) {} }
+function saveGame() { if (!W || window.__cwLock) return; try { localStorage.setItem(GAME_KEY, JSON.stringify({ v: 1, gold: W.stash.gold, men: W.archers.map(a => ({ n: a.name, u: a.unit || null })), floors: W.floors, t: simTime, food: W.food, king: W.king ? W.king.name : null, tr: W.treasureCD, xp: W.xp | 0, hang: W.hanged || [] })); } catch (e) {} }
 function loadGame() { try { const o = JSON.parse(localStorage.getItem(GAME_KEY) || 'null'); return o && o.v === 1 && Array.isArray(o.men) ? o : null; } catch (e) { return null; } }
 let W, simTime = 0, selected = null, hovered = null, aidN = 0;
 function newArcher(name, x, y, energy, hunger, thirst, social, meat) {
@@ -1138,7 +1142,7 @@ function recruit(unit) {
   const name = pool.find(n => !W.archers.some(a => a.name === n)) || 'Recruit ' + (W.archers.length + 1);
   const a = newArcher(name, Math.max(.9, HX - 6), rnd(9.3, 10.7), rnd(70, 95), rnd(15, 40), rnd(10, 40), rnd(40, 70), 0);
   if (unit && unit !== 'archer') a.unit = unit;
-  W.archers.push(a); W.seen[a.id] = { x: a.x, y: a.y, t: simTime };
+  W.archers.push(a); W.seen[a.id] = { x: a.x, y: a.y, t: simTime }; addXP(10);
   log(`${ROLE[unit || 'archer']} ${name} walks in along the road and joins the company (${W.archers.length} men).`);
   return a;
 }
@@ -1430,15 +1434,40 @@ function drawThrone3D(cx, cy, z0, put = bput) {         // gilded throne facing 
   for (const [ax, h] of [[-.25, 2], [-.05, 4], [.15, 2]]) box(cx + ax, cy - .3, cx + ax + .1, cy - .22, z0 + 27, z0 + 27 + h, gold, put);   // crown crest
   box(cx - .02, cy - .23, cx + .02, cy - .21, z0 + 29, z0 + 31, () => [220, 40, 52], put);              // ruby
 }
+function hangCount() { return W && W.hanged ? W.hanged.filter(h => h.until > simTime).length : 0; }
+function drawGallows3D(cx, cy, z0, n, put = bput) {     // the hangman stage: a plank platform, a post and beam, and whoever was hanged these three days
+  const wood = (f, a, b, sx, sy) => sh(hash2(sx, sy, 3) > .7 ? [104, 72, 40] : [128, 90, 52], faceK(f)), dark = f => sh([84, 58, 34], faceK(f));
+  box(cx - .42, cy - .3, cx + .42, cy + .3, z0 + 4, z0 + 6, wood, put);
+  for (const [ax, ay] of [[-.42, -.3], [.36, -.3], [-.42, .24], [.36, .24]]) box(cx + ax, cy + ay, cx + ax + .06, cy + ay + .06, z0, z0 + 4, dark, put);
+  box(cx + .42, cy + .06, cx + .52, cy + .3, z0, z0 + 2, wood, put); box(cx + .42, cy + .06, cx + .47, cy + .3, z0 + 2, z0 + 4, wood, put);   // steps
+  box(cx - .38, cy - .08, cx - .3, cy, z0 + 6, z0 + 36, dark, put);                          // post
+  box(cx - .38, cy - .08, cx + .2, cy, z0 + 33, z0 + 36, dark, put);                         // beam
+  box(cx - .3, cy - .08, cx - .22, cy, z0 + 28, z0 + 33, dark, put);                         // brace
+  const rope = () => [206, 184, 132];
+  if (n > 0) {
+    box(cx + .09, cy - .05, cx + .11, cy - .03, z0 + 25, z0 + 33, rope, put);
+    box(cx + .05, cy - .09, cx + .15, cy + .01, z0 + 21, z0 + 25, f => sh([214, 170, 130], faceK(f)), put);      // head
+    box(cx + .03, cy - .1, cx + .17, cy + .02, z0 + 13, z0 + 21, f => sh([92, 84, 76], faceK(f)), put);          // tunic
+    box(cx + .05, cy - .08, cx + .15, cy, z0 + 8, z0 + 13, f => sh([58, 50, 44], faceK(f)), put);                // legs
+  } else {
+    box(cx + .09, cy - .05, cx + .11, cy - .03, z0 + 27, z0 + 33, rope, put);
+    box(cx + .07, cy - .07, cx + .13, cy - .01, z0 + 25, z0 + 27, rope, put);                                    // empty noose
+  }
+}
 let STASH_SIG = '';
-function stashSig() { const S = W ? stashPos() : null, T = W ? thronePos() : null; return W ? [S.x, S.y, W.stash.gold > 0, T.x, T.y].join(',') : ''; }
+function stashSig() { const S = W ? stashPos() : null, T = W ? thronePos() : null; return W ? [S.x, S.y, W.stash.gold > 0, T.x, T.y, PLACED.gallows ? PLACED.gallows.x + ':' + PLACED.gallows.y + ':' + hangCount() : ''].join(',') : ''; }
 function drawStash() {
   const S = stashPos(), rich = W.stash.gold > 0;
   drawFrame(frame(rich ? 'stashF' : 'stashE', rich ? STASH.full : STASH.empty, false, STASH.pal), S.x, S.y, S.z);
 }
+function lvlOf(xp) { return Math.floor(Math.sqrt(Math.max(0, xp || 0) / 100)) + 1; }
+function addXP(n) {
+  if (!W) return; const b = lvlOf(W.xp); W.xp = (W.xp || 0) + n; const l = lvlOf(W.xp);
+  if (l > b) { log(`⭐ Your castle reaches level ${l}!`); toast(l === 3 ? 'Level 3! You can now invade other castles from the World map.' : `Your castle is now level ${l}!`); saveGame(); }
+}
 function reward(a, n) {
   if (a.enemy) return;                                  // a bounty: paid straight into the stash
-  const g = n * GOLD_K; a.gold += n; a.goldAt = simTime; W.stash.gold += g;
+  const g = n * GOLD_K; a.gold += n; a.goldAt = simTime; W.stash.gold += g; addXP(5 * n);
   W.floaters.push({ x: a.x, y: a.y, z: 22, text: `+${g}g`, t: 0 });
 }
 function checkCaptain() {
@@ -1722,6 +1751,8 @@ function newWorld(save) {
   for (let i = 0; i < 2; i++) { const e = newAnimal('eagle', GX / 2, 18); e.z = 128; e.state = 'soar'; e.ang = i * Math.PI; e.rad = i ? .78 : 1; e.stateT = rnd(15, 30); e.perch = null; W.animals.push(e); }
   for (const a of W.archers) W.seen[a.id] = { x: a.x, y: a.y, t: 0 };
   if (save && save.tr > 0) W.treasureCD = save.tr;
+  W.xp = save ? (save.xp != null ? save.xp | 0 : Math.floor((save.t || 0) / CYCLE) * 20 + (save.men ? save.men.length * 10 : 0)) : 0;   // old saves get credit for the days and men they already have
+  W.hanged = save && Array.isArray(save.hang) ? save.hang.filter(h => h && h.until > (save.t || 0)) : [];
   if (save && save.king) { const K = W.archers.find(a => a.name === save.king); if (K) { W.king = K; K.king = true; K.unit = 'sword'; W.age = 300; } }   // the crowned king keeps his crown
   simTime = save && save.t ? Math.floor(save.t / CYCLE) * CYCLE : 0; selected = null; logEl.innerHTML = '';
   for (const a of W.archers) W.seen[a.id].t = simTime;
@@ -3933,7 +3964,7 @@ function updateRaid(dt) {
   }
   if (active.length || downed.length) return;
   if (!R.over) {
-    R.over = true; W.bplan = null;
+    R.over = true; W.bplan = null; addXP(40);
     if (R.mission === 'leave') log(`⚔ The raiders vanish into the forest${R.escGold ? ` with ${R.escGold} gold from the stash` : ''}${R.escFood ? `${R.escGold ? ',' : ' with'} ${R.escFood} cuts of our food` : ''}${R.freed ? ` and ${R.freed} freed comrade${R.freed > 1 ? 's' : ''}` : ''}. The tied archers start working at their ropes.`);
     for (const a of W.archers) { a.bChoice = null; if (a.act && ['duel', 'melee', 'retreat'].includes(a.act.type)) endAct(a); }
     if (R.mission !== 'leave') log(caps.length ? `⚔ The raid is broken! ${caps.length} raider${caps.length > 1 ? 's' : ''} captured${R.escaped ? `, ${R.escaped} escaped` : ''}.` : `⚔ The raid is over. ${R.escaped ? `${R.escaped} raiders escaped.` : ''}`);
@@ -4078,7 +4109,7 @@ function updateDayNight() {
     { const ng = W.archers.filter(a => a.act && (a.act.type === 'kguard' || a.act.type === 'ksleep' || (a.act.type === 'guard' && a.act.night)));   // the king wakes: his night guard stands down
       if (W.king && ng.length > 1) log(`King ${W.king.name} wakes. The night guard stands down.`);
       for (const a of ng) { if (a.king && rooms('kcr').length) { a.act = { type: 'kcr', phase: 'go', t: 0 }; continue; } if (a.act.type === 'guard') { a.z = 0; a.hidden = false; const g = a.act.ground; if (g) { a.x = g.x; a.y = g.y; } } endAct(a); } W.kWall = false; }
-    { W.stash.gold += DAY_GOLD; const S = stashPos(); W.floaters.push({ x: S.x, y: S.y, z: 16 + S.z, text: `+${DAY_GOLD}g`, t: 0 }); log(`A new day: +${DAY_GOLD}g for the stash.`); saveGame(); }
+    { addXP(20); if (W.hanged) W.hanged = W.hanged.filter(h => h.until > simTime); W.stash.gold += DAY_GOLD; const S = stashPos(); W.floaters.push({ x: S.x, y: S.y, z: 16 + S.z, text: `+${DAY_GOLD}g`, t: 0 }); log(`A new day: +${DAY_GOLD}g for the stash.`); saveGame(); }
     log(`Dawn of day ${dayNum(simTime) + 1}. The camp wakes and stretches.`);
     const nf = W.nightFire;
     const campers = W.archers.filter(a => a.act && a.act.type === 'night');
@@ -4339,7 +4370,7 @@ function drawGhost() {
   const { x, y } = hoverTile;
   if (LAND[editTool]) landTile(x, y, editTool, put);
   else if (MOVABLE.includes(editTool)) {
-    if (editTool === 'stash') drawStash3D(x + .5, y + .5, 0, true, put); else drawThrone3D(x + .5, y + .5, 0, put);
+    if (editTool === 'stash') drawStash3D(x + .5, y + .5, 0, true, put); else if (editTool === 'gallows') drawGallows3D(x + .5, y + .5, 0, 0, put); else drawThrone3D(x + .5, y + .5, 0, put);
   } else if (editTool === 'kroom') { for (const q of kroomTiles(hoverTile)) drawBlock(Math.max(0, editLevel), q.x, q.y, q.t, false, put); }
   else drawBlock(editLevel, x, y, editTool, editLevel === -1, put);
 }
@@ -4749,8 +4780,9 @@ function paintAt(t) {
       if (!q) { bhint.textContent = `The ${editTool} can't go there: pick an open ground tile.`; return; }
     }
     const cur = PLACED[editTool]; if (cur && cur.x === q.x && cur.y === q.y) return;
+    if (editTool === 'gallows' && !cur) { if (W.stash.gold < PRICE.gallows) { toast(`A hangman stage costs ${PRICE.gallows}g.`); return; } W.stash.gold -= PRICE.gallows; }
     change(() => { PLACED[editTool] = { x: q.x, y: q.y }; }); W.stashAt = null;
-    if (!painting || !lastMoveLog || simTime - lastMoveLog > 2) { lastMoveLog = simTime; log(editTool === 'stash' ? 'The stash is moved to its new place.' : 'The throne is moved to its new place.'); }
+    if (!painting || !lastMoveLog || simTime - lastMoveLog > 2) { lastMoveLog = simTime; log(editTool === 'stash' ? 'The stash is moved to its new place.' : editTool === 'gallows' ? 'The hangman stage stands ready.' : 'The throne is moved to its new place.'); }
     return;
   }
   if (editTool === 'kroom') { painting = false; stampKingRoom(t); return; }
@@ -4863,6 +4895,7 @@ function toolIcon(t) {
   if (t === 'kroom') return spriteURL(p => drawBlock(0, X, Y, 'kbed', false, p));
   if (t === 'stash') return spriteURL(p => drawStash3D(X + .5, Y + .5, 0, true, p));
   if (t === 'throne') return spriteURL(p => drawThrone3D(X + .5, Y + .5, 0, p));
+  if (t === 'gallows') return spriteURL(p => drawGallows3D(X + .5, Y + .5, 0, 0, p));
   if (t === 'water') return spriteURL(p => landTile(X, Y, 'grass', (sx, sy, c, d) => p(sx, sy, (sx * 3 + sy * 7) % 23 === 0 ? [190, 220, 250] : [38 + c[1] * .12, 92 + c[1] * .2, 190], d)));
   if (LAND[t]) return spriteURL(p => { if (t === 'tree' || t === 'bush' || t === 'bridge') landTile(X, Y, 'grass', p); landTile(X, Y, t, p); });
   return spriteURL(p => drawBlock(0, X, Y, t, false, p));
@@ -4882,7 +4915,7 @@ let hudNight = null;
 function updateHUD() {
   $('hGold').textContent = W.stash.gold; $('hMen').textContent = W.archers.length;
   const st = rooms('storage').length > 0; $('hFoodC').hidden = !st; if (st) $('hFood').textContent = W.food;
-  $('hTime').textContent = timeStr(simTime); $('hDay').textContent = 'Day ' + dayNum(simTime);
+  $('hTime').textContent = timeStr(simTime); $('hDay').textContent = 'Day ' + dayNum(simTime); $('hLv').textContent = 'Lv ' + lvlOf(W.xp);
   const n = nightTime(); if (n !== hudNight) { hudNight = n; $('hSun').innerHTML = n ? ICON_MOON.replace('currentColor', '#bcd0ff') : ICON_SUN.replace(/currentColor/g, '#ffd96b'); }
   if (!$('shop').hidden) refreshShop();
   if (editMode) updateToolUI();
@@ -5033,8 +5066,8 @@ async function initAuth() {
     if (!ok) { authUI('out', 'Your session ended. Please sign in again.'); return; }
   } catch (e) { /* offline: keep playing from this device */ }
   authUI('in');
-  setTimeout(() => { cloudUpload(false); claimGold(); }, 5000);
-  setInterval(() => { if (lsGet(PEND_KEY)) claimGold(); }, 60000);
+  setTimeout(() => { cloudUpload(false); claimGold(); claimEvents(); }, 5000);
+  setInterval(() => { if (lsGet(PEND_KEY)) claimGold(); if (lsGet(PLANT_KEY)) claimEvents(); }, 60000);
   $('mOwner').hidden = session.user.email !== OWNER_EMAIL;
   setInterval(() => cloudUpload(false), 45000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) cloudUpload(false, true); });
@@ -5115,6 +5148,161 @@ $('mBuy').addEventListener('click', () => buyGold());
 $('mAbout').addEventListener('click', aboutGame);
 $('mOwner').addEventListener('click', ownerPanel);
 $('hGoldC').addEventListener('click', () => buyGold());
+
+// ── GPS invading: world map, invasions, prisoners and news ──
+const PLANT_KEY = 'castle-watch-planted';
+let worldData = null, geo = null, lmap = null, pickFor = null;
+const fmtLeft = sec => sec >= 3600 ? Math.floor(sec / 3600) + 'h ' + Math.floor(sec % 3600 / 60) + 'm' : Math.max(1, Math.ceil(sec / 60)) + 'm';
+const powerOf = u => ({ farmer: 15, hunter: 50 })[u] || UNIT_PRICE[u || 'archer'] || 60;
+const needSign = t => info(t, '<div class="shopx"><p>Sign in with Google at castlewatch.archieomega.pro to use this.</p></div>');
+function getPos() {
+  return new Promise((res, rej) => navigator.geolocation
+    ? navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
+        e => rej(new Error(e.code === 1 ? 'Allow location access for Castle Watch to use the world map.' : 'Could not get your location. Try again outdoors.')), { enableHighAccuracy: true, timeout: 20000, maximumAge: 4000 })
+    : rej(new Error('This device has no GPS.')));
+}
+function loadLeaflet() {
+  return window.L ? Promise.resolve() : new Promise((res, rej) => {
+    const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(c);
+    const j = document.createElement('script'); j.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; j.onload = res; j.onerror = () => rej(new Error('map')); document.head.appendChild(j);
+  });
+}
+function uniqueName(n, men) { let k = String(n || 'Recruit').slice(0, 20), i = 2; while (men.some(m => m.n === k)) k = n + ' ' + 'I'.repeat(i++); return k; }
+function applyRoster(fn) {                               // men lost, won back or gold taken: rewrite the save and muster the company afresh
+  saveGame(); const o = loadGame(); if (!o) return;
+  fn(o); if (o.men.length > MAX_MEN) o.men.length = MAX_MEN;
+  if (o.king && !o.men.some(m => m.n === o.king)) o.king = null;
+  try { localStorage.setItem(GAME_KEY, JSON.stringify(o)); } catch (e) {}
+  newWorld(o); rebuild(); trollFromBridge(null); buildCards();
+}
+async function worldMap() {
+  if (!AUTH_ON || !session) return needSign('World map');
+  info('World map', '<div class="shopx" id="wmBox"><p>Finding your location…</p></div>');
+  try {
+    geo = await getPos(); saveGame(); await cloudUpload(true);
+    worldData = await rpc('cw_world', { p_lat: geo.lat, p_lng: geo.lng });
+    lsSet(PLANT_KEY, worldData.me ? '1' : null); renderWorld();
+  } catch (e) { if ($('wmBox')) $('wmBox').innerHTML = `<p>${esc(e.message)}</p><div class="rw"><button class="big" data-wm="open">Try again</button></div>`; }
+}
+function whyNot(c, lvl) {
+  if (lvl < 3) return 'Reach level 3 to invade';
+  if (c.lvl < 3) return 'Protected (below level 3)';
+  if (c.shield > 0) return 'Shielded for ' + fmtLeft(c.shield);
+  if (c.dist > 30) return 'Get within 30 m to invade';
+  return '';
+}
+function renderWorld() {
+  const box = $('wmBox'); if (!box || !worldData) return; const d = worldData, lvl = lvlOf(W.xp);
+  if (lmap) { try { lmap.remove(); } catch (e) {} lmap = null; }
+  if (!d.me) {
+    box.innerHTML = `<p>Plant your castle on the real-world map. Other players who walk within <b>30 meters</b> of it can invade you, and you can invade theirs once you reach level 3.</p><p><b style="color:var(--gold2)">Nearby players will see this spot on their map.</b> Choose a public place such as a park or plaza, not your home.</p><input id="wmName" maxlength="24" placeholder="Castle name" value="${esc((session.user.name || 'My').split(' ')[0].slice(0, 14))}'s Keep"><p id="wmMsg" role="status"></p><div class="rw"><button class="big pri" data-wm="plant">Plant my castle here</button></div>`;
+    return;
+  }
+  const list = d.castles.map(c => { const why = whyNot(c, lvl); return `<div class="li"><b>${esc(c.name)}</b> Lv ${c.lvl} · ${c.men} men · ${c.dist >= 1000 ? (c.dist / 1000).toFixed(1) + ' km' : c.dist + ' m'}<span class="sp"></span>${why ? `<small>${why}</small>` : `<button class="big dan" data-wm="pick|${esc(c.id)}">Invade</button>`}</div>`; }).join('');
+  box.innerHTML = `<div id="wmMap"></div><p><b>${esc(d.me.name)}</b> · Level ${lvl}${lvl < 3 ? ` · ${W.xp | 0}/400 XP to level 3` : ''}${d.me.shield > 0 ? ' · shielded for ' + fmtLeft(d.me.shield) : ''}</p>${list || '<p>No other castles within 5 km yet.</p>'}<p id="wmMsg" role="status"></p><div class="rw"><button class="big" data-wm="open">Refresh</button><button class="big" data-wm="move">Move my castle here</button><button class="big" data-wm="unplant">Remove from map</button></div>`;
+  loadLeaflet().then(() => {
+    if (!$('wmMap') || lmap) return;
+    lmap = L.map('wmMap', { zoomControl: true, attributionControl: true }).setView([geo.lat, geo.lng], 18);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(lmap);
+    L.circleMarker([geo.lat, geo.lng], { radius: 7, color: '#fff', weight: 2, fillColor: '#3b82f6', fillOpacity: 1 }).addTo(lmap).bindTooltip('You');
+    L.circle([d.me.lat, d.me.lng], { radius: 30, color: '#f5b83d', weight: 2, fillOpacity: .18 }).addTo(lmap).bindTooltip(d.me.name + ' (yours)');
+    for (const c of d.castles) L.circle([c.lat, c.lng], { radius: 30, color: c.shield > 0 || c.lvl < 3 ? '#8a93b5' : '#d8362b', weight: 2, fillOpacity: .22 }).addTo(lmap).bindTooltip(`${c.name} · Lv ${c.lvl}`);
+    setTimeout(() => lmap && lmap.invalidateSize(), 60);
+  }).catch(() => { if ($('wmMap')) $('wmMap').outerHTML = '<p>The map picture could not load, but the list below still works.</p>'; });
+}
+function invadePick(id) {
+  const c = worldData && worldData.castles.find(x => x.id === id); if (!c) return;
+  const men = W.archers.filter(a => !a.king).sort((a, b) => powerOf(b.unit) - powerOf(a.unit)), max = Math.max(1, Math.floor(W.archers.length * .6));
+  pickFor = { id, max, name: c.name };
+  info('Invade ' + c.name, `<div class="shopx"><p>Choose up to <b>${max}</b> of your ${W.archers.length} men (60%). ${esc(c.name)} is level ${c.lvl} with ${c.men} men behind its walls. If the attack fails, every man you send is captured.</p>${men.map((a, i) => `<label class="li"><input type="checkbox" data-man="${esc(a.name)}" ${i < max ? 'checked' : ''}><b>${esc(a.name)}</b> ${esc(ROLE[a.unit || 'archer'] || '')}<span class="sp"></span><small>strength ${powerOf(a.unit)}</small></label>`).join('')}<p id="wmMsg" role="status"></p><div class="rw"><button class="big" data-wm="open">Back</button><button class="big dan" data-wm="attack">Attack!</button></div></div>`);
+  pickCount();
+}
+function pickCount() {
+  if (!pickFor || !$('wmMsg')) return; const on = [...document.querySelectorAll('#infoB [data-man]:checked')];
+  $('wmMsg').textContent = `${on.length}/${pickFor.max} men chosen · strength ${on.reduce((t, i) => t + powerOf((W.archers.find(a => a.name === i.dataset.man) || {}).unit), 0)}`;
+}
+async function invadeGo(btn) {
+  const names = [...document.querySelectorAll('#infoB [data-man]:checked')].map(i => i.dataset.man), msg = $('wmMsg');
+  if (!names.length) { msg.textContent = 'Choose at least one man.'; return; }
+  btn.disabled = true; msg.textContent = 'Your men march on the castle…';
+  try {
+    geo = await getPos(); saveGame(); await cloudUpload(true);
+    const r = await rpc('cw_invade', { p_target: pickFor.id, p_lat: geo.lat, p_lng: geo.lng, p_men: names.map(n => ({ n })) });
+    const gone = new Set(r.win ? r.dead : r.captured);
+    applyRoster(o => { o.men = o.men.filter(m => !gone.has(m.n)); for (const m of r.rescued || []) o.men.push({ n: uniqueName(m.n, o.men), u: m.u || null }); if (r.win) { o.gold = (o.gold | 0) + r.gold; o.food = (+o.food || 0) + r.food; } });
+    if (r.win) addXP(100);
+    saveGame(); cloudUpload(true);
+    info(r.win ? 'Victory!' : 'Defeat', `<div class="shopx"><p>${r.win
+      ? `Your men stormed <b>${esc(r.target)}</b> (your strength ${r.atk} against ${r.def}). You carried off <b>${r.gold}g</b> and <b>${r.food}</b> food.${r.dead.length ? ` Fallen in the assault: ${esc(r.dead.join(', '))}.` : ' Every man came home.'}${(r.rescued || []).length ? ` Freed from their dungeon: ${esc(r.rescued.map(m => m.n).join(', '))}.` : ''}`
+      : `The walls of <b>${esc(r.target)}</b> held (your strength ${r.atk} against ${r.def}). Captured and thrown in their dungeon: ${esc(r.captured.join(', '))}. Invade again and win within 3 days to rescue them, before they are hanged or turned.`}</p><div class="rw"><button class="big pri" data-wm="open">World map</button></div></div>`);
+  } catch (e) { btn.disabled = false; msg.textContent = e.message; }
+}
+async function worldAct(act, arg, btn) {
+  const msg = $('wmMsg');
+  try {
+    if (act === 'open') return worldMap();
+    if (act === 'pick') return invadePick(arg);
+    if (act === 'attack') return invadeGo(btn);
+    if (act === 'plant' || act === 'move') {
+      const name = act === 'plant' ? ($('wmName').value || '').trim() : worldData.me.name;
+      btn.disabled = true; if (msg) msg.textContent = 'Reading your GPS…';
+      geo = await getPos(); await rpc('cw_plant', { p_lat: geo.lat, p_lng: geo.lng, p_name: name }); return worldMap();
+    }
+    if (act === 'unplant') return ask('Remove from map', 'Take your castle off the world map? You cannot invade or be invaded until you plant it again.', 'Remove my castle', async () => { try { await rpc('cw_unplant'); } catch (e) { toast(e.message); } worldMap(); });
+  } catch (e) { if (btn) btn.disabled = false; if (msg) msg.textContent = e.message; }
+}
+async function prisonersPanel() {
+  if (!AUTH_ON || !session) return needSign('Prisoners');
+  info('Prisoners', '<div class="shopx" id="prBox"><p>Loading…</p></div>');
+  try {
+    const d = await rpc('cw_captives'); if (!$('prBox')) return;
+    $('prBox').innerHTML = `<h3>In your dungeon</h3>${d.held.length ? d.held.map(c => `<div class="li"><b>${esc(c.n)}</b> ${esc(ROLE[c.u || 'archer'] || '')} of ${esc(c.from || 'an invader')}<span class="sp"></span><small>escapes in ${fmtLeft(c.left)}</small>${c.tried ? '<small>refused you</small>' : `<button class="big pri" data-cap="${esc(c.id)}|convert">Convert (70%)</button>`}<button class="big dan" data-cap="${esc(c.id)}|hang">Hang</button></div>`).join('') : '<p>No captured invaders. Men who attack your castle and fail end up here.</p>'}<h3>Your men held by others</h3>${d.mine.length ? d.mine.map(c => `<div class="li"><b>${esc(c.n)}</b> ${esc(ROLE[c.u || 'archer'] || '')}<span class="sp"></span>held at ${esc(c.at || 'a castle')} · comes home in ${fmtLeft(c.left)} unless hanged or turned</div>`).join('') : '<p>None of your men are captive.</p>'}`;
+  } catch (e) { if ($('prBox')) $('prBox').innerHTML = `<p>${esc(e.message)}</p>`; }
+}
+async function captiveAct(id, act, btn) {
+  if (act === 'hang' && !PLACED.gallows) return toast('Build a Hangman stage first (Build → Rooms).');
+  if (act === 'convert' && W.archers.length >= MAX_MEN) return toast('Your company is full (' + MAX_MEN + ').');
+  btn.disabled = true;
+  try {
+    const r = await rpc('cw_captive_decide', { p_id: id, p_action: act });
+    if (r.result === 'hanged') { W.hanged.push({ n: r.n, u: r.u || null, until: simTime + 3 * CYCLE }); log(`☠ ${r.n} is hanged on the hangman stage for all to see.`); toast(`${r.n} was hanged. He hangs on the stage for 3 days.`); }
+    else if (r.result === 'converted') { const a = recruit(r.u || 'archer'); if (a) a.name = uniqueName(r.n, W.archers.map(m => ({ n: m.name }))); toast(`${r.n} kneels and swears loyalty to you.`); buildCards(); }
+    else toast(`${r.n} spits at your offer. He will not serve you.`);
+    saveGame(); cloudUpload(true);
+  } catch (e) { toast(e.message); }
+  prisonersPanel();
+}
+async function claimEvents() {
+  if (!session || !W || window.__cwLock) return;
+  let ev; try { ev = await rpc('cw_events_claim'); } catch (e) { return; }
+  if (!ev || !ev.length) return;
+  const out = [];
+  for (const e of ev) {
+    const d = e.data || {};
+    if (e.kind === 'invaded') {
+      applyRoster(o => { o.gold = 0; o.food = 0; o.men = o.men.slice().sort((a, b) => powerOf(a.u) - powerOf(b.u)).slice(0, 2); });
+      out.push(`<p><b>${esc(d.by)}</b> invaded your castle while you were away. Your gold (${d.gold | 0}g) and food were carried off and your soldiers were wasted. Two men who hid in the woods have crept back. Your castle is shielded for 8 hours.</p>`);
+    } else if (e.kind === 'defended') { addXP(80); out.push(`<p>Your walls held against <b>${esc(d.by)}</b>! ${d.count | 0} of their men sit in your dungeon. Open Menu → Prisoners to hang or convert them.</p>`); }
+    else if (e.kind === 'returned') { applyRoster(o => { if (o.men.length < MAX_MEN) o.men.push({ n: uniqueName(d.n, o.men), u: d.u || null }); }); out.push(`<p><b>${esc(d.n)}</b> escaped from ${esc(d.from || 'captivity')} and came home.</p>`); }
+    else if (e.kind === 'hanged') out.push(`<p><b>${esc(d.n)}</b> was hanged by ${esc(d.by)}.</p>`);
+    else if (e.kind === 'converted') out.push(`<p><b>${esc(d.n)}</b> swore loyalty to ${esc(d.by)} and will not return.</p>`);
+  }
+  saveGame(); cloudUpload(true);
+  if (out.length) info('News from the realm', `<div class="shopx">${out.join('')}</div>`);
+}
+$('infoB').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.wm) { const [a, arg] = b.dataset.wm.split('|'); worldAct(a, arg, b); }
+  else if (b.dataset.cap) { const [id, a] = b.dataset.cap.split('|'); captiveAct(id, a, b); }
+});
+$('infoB').addEventListener('change', e => {
+  if (!e.target.dataset || !e.target.dataset.man || !pickFor) return;
+  if (document.querySelectorAll('#infoB [data-man]:checked').length > pickFor.max) { e.target.checked = false; toast(`You can send at most ${pickFor.max} men.`); }
+  pickCount();
+});
+$('mWorld').addEventListener('click', worldMap);
+$('mPris').addEventListener('click', prisonersPanel);
+$('hLvC').addEventListener('click', () => toast(`Castle level ${lvlOf(W.xp)} · ${W.xp | 0} XP · next level at ${lvlOf(W.xp) ** 2 * 100} XP`));
 initAuth();
 }
 </script>
