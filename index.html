@@ -3751,14 +3751,13 @@ const CMEAT = { duck: 2, eagle: 2, cow: 10, chicken: 2, pig: 6 };
 const PEN = { pig: { from: 'boar', young: 'piglet', mat: () => 5, food: 6, name: 'pig pen' }, cow: { from: 'cow', young: 'calf', mat: () => 8, food: 10, name: 'cow barn' }, chicken: { from: 'chicken', young: 'chick', mat: () => Math.round(rnd(7, 14)), food: 2, name: 'free-range chicken pen' } };
 function lakePoint(L, k = .55) { const an = rnd(0, 6.283), r = Math.sqrt(Math.random()) * k; return { x: L[0] + Math.cos(an) * L[2] * r, y: L[1] + Math.sin(an) * L[3] * r }; }
 function newCrit(kind, x, y) { return { kind, x, y, fx: 1, t: rnd(0, 5), tx: x, ty: y, dead: false, carried: null, speed: kind === 'cow' ? .25 : kind === 'chicken' ? .45 : .4 }; }
-function stockWild() {                                   // keep the wild stocked: two duck families, a few cows and chickens, a school of fish in each lake
+const COW_LEVEL = 20;
+function stockWild(visit) {                              // the lakes always hold fish; ducks and wild chickens only wander in every third day, a few at a time
   const C = W.crit, n = k => C.filter(c => c.kind === k && !c.dead).length;
-  for (let i = n('duck'); i < 2; i++) {
-    const p = lakePoint(LAKES[i % LAKES.length]), m = newCrit('duck', p.x, p.y); C.push(m);
-    for (let j = 0; j < 3; j++) { const d = newCrit('duckling', p.x - .3 * (j + 1), p.y + .1); d.mom = m; d.lag = .35 * (j + 1); C.push(d); }
+  if (visit) {
+    if (!n('duck')) { const p = lakePoint(pick(LAKES)), m = newCrit('duck', p.x, p.y); C.push(m); for (let j = 0; j < 2; j++) { const d = newCrit('duckling', p.x - .3 * (j + 1), p.y + .1); d.mom = m; d.lag = .35 * (j + 1); C.push(d); } log('A duck and her ducklings have settled on the lake.'); }
+    if (!n('chicken') && !W.pens.some(p => p.type === 'chicken')) { for (let i = 0; i < 2; i++) { const p = spotNear({ x: HX + 2, y: 14.5 }, 2.2); C.push(newCrit('chicken', p.x, p.y)); } log('Wild chickens are scratching about near the road.'); }
   }
-  for (let i = n('cow'); i < 3; i++) { const p = spotNear({ x: 7, y: 15.5 }, 2.4); C.push(newCrit('cow', p.x, p.y)); }
-  for (let i = n('chicken'); i < 3; i++) { const p = spotNear({ x: HX + 2, y: 14.5 }, 2.2); C.push(newCrit('chicken', p.x, p.y)); }
   if (!W.schools.length) LAKES.forEach((L, i) => W.schools.push({ L, x: L[0], y: L[1], tx: L[0], ty: L[1], max: 3 + Math.floor(Math.random() * 6), n: 0, ph: i * 2 }));
   for (const sc of W.schools) sc.n = Math.min(sc.max, sc.n ? sc.n + 1 : sc.max);
 }
@@ -3798,7 +3797,7 @@ function updateCrit(dt) {
   }
 }
 function critDay() {                                     // a new day: the wild is restocked, and the penned animals grow and multiply
-  if (!W.crit) return; W.crit = W.crit.filter(c => !c.dead || c.carried); stockWild();
+  if (!W.crit) return; W.crit = W.crit.filter(c => (!c.dead || c.carried) && !(c.kind === 'duckling' && (!c.mom || c.mom.dead || !W.crit.includes(c.mom)))); stockWild(dayNum(simTime) % 3 === 0);
   for (const pn of W.pens) {
     for (const a of pn.n) a.age++; pn.d = (pn.d || 0) + 1;
     if (pn.n.length && pn.n.length < 6 && pn.d % 2 === 0) { pn.n.push({ age: 0, m: PEN[pn.type].mat() }); log(`A new ${PEN[pn.type].young} is born in the ${PEN[pn.type].name} (${pn.n.length} now).`); }
@@ -3840,13 +3839,13 @@ function drawCrit() {
 function storeDest(a) { const st = W.food < FOOD_CAP && nearestRoom('storage', a); return st ? { p: roomSpot(st), store: true, name: 'the food storage' } : { ...rescueDest(a), store: false }; }
 function forageTarget(a) {
   const busy = new Set(W.archers.filter(b => b !== a && b.act && b.act.type === 'forage' && b.act.tg).map(b => b.act.tg));
-  const c = W.crit.filter(c => (c.kind === 'duck' || c.kind === 'cow') && !c.carried && !busy.has(c)).sort((p, q) => dist(a, p) - dist(a, q));
+  const c = W.crit.filter(c => c.kind === 'duck' && !c.carried && !busy.has(c)).sort((p, q) => dist(a, p) - dist(a, q));
   const eg = Math.random() < .3 ? W.animals.find(e => e.kind === 'eagle' && !e.dead && dist(a, e) < 14 && !busy.has(e)) : null;
   return eg || c[0] || null;
 }
 function updateForage(a, ac, dt) {                       // a hunter after ducks, wild cattle or an eagle
   if (W.raid) { endAct(a); return; }
-  if (!ac.tg) { ac.tg = forageTarget(a); if (!ac.tg) { a.forageCD = simTime + 40; endAct(a); return; } ac.t2 = 0; ac.shots = 0; log(`Hunter ${a.name} goes after ${ac.tg.kind === 'eagle' ? 'an eagle' : ac.tg.kind === 'cow' ? 'a wild cow' : 'a duck'}.`); }
+  if (!ac.tg) { ac.tg = forageTarget(a); if (!ac.tg) { a.forageCD = simTime + 40; endAct(a); return; } ac.t2 = 0; ac.shots = 0; log(`Hunter ${a.name} goes after ${ac.tg.kind === 'eagle' ? 'an eagle' : 'a duck'}.`); }
   const tg = ac.tg, eagle = tg.type === 'animal';
   if (ac.phase === 'go') {
     if (ac.t > 90 || (eagle ? !W.animals.includes(tg) : !W.crit.includes(tg))) { a.forageCD = simTime + 30; endAct(a); return; }
@@ -3907,6 +3906,7 @@ function ranchJob(a) {
   if (W.food < FOOD_CAP && rooms('storage').length) for (const pn of W.pens) { const i = pn.n.findIndex(x => x.age >= x.m); if (i >= 0 && pn.n.length > 1 && !mine(pn.type)) return { job: 'take', pen: pn, kind: pn.type }; }
   for (const t in PEN) {
     if (W.pens.some(p => p.type === t) || mine(t)) continue;
+    if (t === 'cow') { if (lvlOf(W.xp) >= COW_LEVEL) return { job: 'catch', kind: t, tg: null, build: true }; continue; }   // no wild cattle: a level 20 castle can afford to buy a cow and raise a barn
     const tg = t === 'pig' ? W.animals.find(e => e.kind === 'boar' && !e.dead && !e.carried) : W.crit.find(c => c.kind === t && !c.dead && !c.carried);
     if (tg) return { job: 'catch', kind: t, tg };
   }
@@ -3914,18 +3914,18 @@ function ranchJob(a) {
 }
 function updateRanch(a, ac, dt) {                        // farmers catch wild stock, fence a pen for it, and bring the grown animals to the storage
   if (W.raid) { endAct(a); return; }
-  if (!ac.job) { const j = ranchJob(a); if (!j) { a.ranchCD = simTime + 60; endAct(a); return; } Object.assign(ac, j); ac.phase = 'go'; ac.t2 = 0; if (j.job === 'catch') log(`Farmer ${a.name} sets out to catch a wild ${PEN[j.kind].from}.`); }
+  if (!ac.job) { const j = ranchJob(a); if (!j) { a.ranchCD = simTime + 60; endAct(a); return; } Object.assign(ac, j); ac.phase = 'go'; ac.t2 = 0; if (j.job === 'catch' && !j.build) log(`Farmer ${a.name} sets out to catch a wild ${PEN[j.kind].from}.`); }
   const P = PEN[ac.kind];
   if (ac.job === 'catch') {
     if (ac.phase === 'go') {
-      const tg = ac.tg, gone = ac.kind === 'pig' ? !W.animals.includes(tg) || tg.dead : !W.crit.includes(tg) || tg.dead || tg.carried;
+      const tg = ac.tg, gone = ac.build ? false : ac.kind === 'pig' ? !W.animals.includes(tg) || tg.dead : !W.crit.includes(tg) || tg.dead || tg.carried;
       if (gone || ac.t > 110) { a.ranchCD = simTime + 40; endAct(a); return; }
-      if (dist(a, tg) < 1.1 || (ac.t > 45 && dist(a, tg) < 3.5)) {
+      if (ac.build || dist(a, tg) < 1.1 || (ac.t > 45 && dist(a, tg) < 3.5)) {
         const site = penSite(); if (!site) { log('There is no open ground left for a pen.'); a.ranchCD = simTime + 600; endAct(a); return; }
-        if (ac.kind === 'pig') { W.animals.splice(W.animals.indexOf(tg), 1); W.respawn.push({ kind: 'boar', t: rnd(40, 60) }); } else W.crit.splice(W.crit.indexOf(tg), 1);
+        if (ac.build) { /* bought, not caught */ } else if (ac.kind === 'pig') { W.animals.splice(W.animals.indexOf(tg), 1); W.respawn.push({ kind: 'boar', t: rnd(40, 60) }); } else W.crit.splice(W.crit.indexOf(tg), 1);
         for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) clearGround(site.x + i, site.y + j);
         ac.pen = { type: ac.kind, x: site.x, y: site.y, n: [], vis: [] }; W.pens.push(ac.pen); needRebuild = true;
-        ac.phase = 'lead'; ac.t2 = 0; say(a, 'Got you!', 2, true); log(`Farmer ${a.name} ropes a wild ${P.from} and fences a ${P.name} for it.`);
+        ac.phase = 'lead'; ac.t2 = 0; if (ac.build) log(`Your castle has reached level ${COW_LEVEL}: Farmer ${a.name} raises a cow barn and leads in the first cow.`); else { say(a, 'Got you!', 2, true); log(`Farmer ${a.name} ropes a wild ${P.from} and fences a ${P.name} for it.`); }
       } else moveTo(a, tg.x, tg.y, 1.05, dt);
       return;
     }
