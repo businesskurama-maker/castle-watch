@@ -1,0 +1,19 @@
+{
+  "name": "Castle Watch",
+  "short_name": "Castle Watch",
+  "description": "Raise a castle, recruit your men and hold the walls. An isometric pixel-art strategy game.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#141b34",
+  "theme_color": "#141b34",
+  "categories": ["games", "strategy"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
