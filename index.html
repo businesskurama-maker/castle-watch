@@ -140,6 +140,15 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
 .title .tag{color:var(--stone);font-size:14px;margin:0}
 .title .gbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border-color:#dadce0;min-width:250px}
 .title .acct button{background:none;border:0;color:var(--gold,#e8c35a);font:inherit;text-decoration:underline;cursor:pointer;padding:4px}
+.chip .plus{margin-left:4px;width:17px;height:17px;border-radius:50%;background:var(--gold);color:#3a2606;display:inline-grid;place-items:center;font-size:14px;line-height:1}
+.gp{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:0 0 10px}
+.gp button{display:grid;gap:2px;padding:10px 6px;text-align:center}.gp button b{font-size:20px;color:var(--gold2)}.gp button small{color:var(--stone);font-size:13px}
+.shopx p{margin:0 0 8px;color:var(--stone);font-size:14px;line-height:1.45;-webkit-user-select:text;user-select:text}.shopx h3{margin:10px 0 6px;font-size:15px;color:var(--gold2)}
+.shopx .pay{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}.shopx .pay img{width:min(210px,44vw);border-radius:8px;background:#fff;padding:6px}.shopx .pay>div{flex:1;min-width:210px}
+.shopx input{width:100%;min-height:44px;border-radius:9px;border:2px solid var(--edge);background:rgba(0,0,0,.35);color:var(--ink);font:inherit;font-size:17px;padding:6px 10px;margin:0 0 8px;-webkit-user-select:text;user-select:text}
+.shopx .rw{display:flex;gap:8px;flex-wrap:wrap}.shopx .rw .big{flex:1}
+.shopx .li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 4px;border-top:1px solid rgba(255,255,255,.1);font-size:13.5px;color:var(--stone)}.shopx .li b{color:var(--ink)}.shopx .li .sp{flex:1}.shopx .li button{min-height:36px;font-size:14px;padding:4px 10px}
+.st-pending{color:var(--gold2)}.st-approved{color:var(--ok)}.st-rejected{color:#ff8a80}
 .title .cr{color:#7f89ad;font-size:11.5px;margin:0}
 .rot{position:absolute;z-index:8;left:50%;bottom:10px;transform:translateX(-50%);padding:6px 12px;font-size:12.5px;display:none;white-space:nowrap}
 @media (orientation:portrait) and (max-width:700px){.rot{display:block}.hb span{display:none}.hb{min-width:44px}.units{grid-template-columns:repeat(2,minmax(0,1fr))}.res .lg{display:none}}
@@ -157,7 +166,7 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
   <div class="hud tl">
     <div class="res plate">
       <img class="lg" data-logo alt="Castle Watch">
-      <span class="chip gold" title="Gold in the stash"><i class="coin"></i><b id="hGold">0</b><small>g</small></span>
+      <span class="chip gold" id="hGoldC" role="button" tabindex="0" title="Gold in the stash. Tap to buy gold" style="cursor:pointer"><i class="coin"></i><b id="hGold">0</b><small>g</small><b class="plus" aria-hidden="true">+</b></span>
       <span class="chip" title="Men in your company"><svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="5" r="3" fill="#c9cedb"/><path d="M2.500 14.500c0-3.300 2.400-5.500 5.500-5.500s5.500 2.200 5.500 5.500z" fill="#c9cedb"/></svg><b id="hMen">0</b><small>/20</small></span>
       <span class="chip" id="hFoodC" title="Meat in the food storage"><svg viewBox="0 0 16 16" width="15" height="15"><path d="M9.500 2.500c3 0 5 2.400 4 5.200-.9 2.500-3.800 3.300-6 2.500l-2.300 2.300" fill="#d9825a" stroke="#7a3a1e" stroke-width="1"/><circle cx="3.800" cy="13" r="1.700" fill="#f3ead8" stroke="#7a3a1e"/></svg><b id="hFood">0</b><small>/30</small></span>
       <span class="chip" title="Day and time"><span id="hSun"><svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="3.400" fill="#ffd96b"/><path d="M8 1.500v2M8 12.500v2M1.500 8h2M12.500 8h2M3.400 3.400l1.400 1.400M11.200 11.200l1.400 1.400M3.400 12.600l1.400-1.400M11.200 4.800l1.400-1.400" stroke="#ffd96b" stroke-width="1.400" stroke-linecap="round"/></svg></span><b id="hTime">06:00</b><small id="hDay">Day 1</small></span>
@@ -195,7 +204,7 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
     <div class="wb"><div class="units" id="units"></div></div></div></div>
   <div class="veil" id="menu" hidden><div class="win sm plate" role="dialog" aria-label="Menu">
     <div class="wh"><h2>Castle Watch</h2><button class="x" data-close aria-label="Close">×</button></div>
-    <div class="wb"><button class="big" id="mHelp">How to play</button><button class="big" id="mPrices">Price list</button><button class="big" id="mFull">Full screen</button><button class="big dan" id="mNew">New game</button></div></div></div>
+    <div class="wb"><button class="big pri" id="mBuy">Buy gold</button><button class="big" id="mOwner" hidden>Purchases (owner)</button><button class="big" id="mHelp">How to play</button><button class="big" id="mPrices">Price list</button><button class="big" id="mFull">Full screen</button><button class="big" id="mAbout">About the game</button><button class="big dan" id="mNew">New game</button></div></div></div>
   <div class="veil" id="info" hidden><div class="win plate" role="dialog" aria-label="Information">
     <div class="wh"><h2 id="infoT"></h2><button class="x" data-close aria-label="Close">×</button></div>
     <div class="wb" id="infoB"></div></div></div>
@@ -4943,7 +4952,7 @@ function jwtUser(tok) {
     const b = tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const o = JSON.parse(decodeURIComponent(escape(atob(b + '==='.slice((b.length + 3) % 4)))));
     const m = o.user_metadata || {};
-    return { id: o.sub, name: m.full_name || m.name || o.email || 'Player' };
+    return { id: o.sub, name: m.full_name || m.name || o.email || 'Player', email: (o.email || '').toLowerCase() };
   } catch (e) { return null; }
 }
 function authUI(st, msg) {
@@ -4965,9 +4974,9 @@ async function freshToken() {
   setSession({ access_token: o.access_token, refresh_token: o.refresh_token, expires_at: o.expires_at || Date.now() / 1000 + (o.expires_in || 3600), user: jwtUser(o.access_token) || session.user });
   return true;
 }
-async function sbRest(q, opt = {}) {
+async function sbRest(q, opt = {}, table = 'castle_watch_saves') {
   if (!await freshToken()) return null;
-  return fetch(SB + '/rest/v1/castle_watch_saves' + q, { cache: 'no-store', ...opt, headers: { apikey: SBK, Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
+  return fetch(SB + '/rest/v1/' + table + q, { cache: 'no-store', ...opt, headers: { apikey: SBK, Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
 }
 async function cloudUpload(force, keep) {
   if (!session || upBusy || window.__cwLock || lsGet(OWNER_KEY) !== session.user.id) return;
@@ -5024,10 +5033,88 @@ async function initAuth() {
     if (!ok) { authUI('out', 'Your session ended. Please sign in again.'); return; }
   } catch (e) { /* offline: keep playing from this device */ }
   authUI('in');
-  setTimeout(() => cloudUpload(false), 5000);
+  setTimeout(() => { cloudUpload(false); claimGold(); }, 5000);
+  setInterval(() => { if (lsGet(PEND_KEY)) claimGold(); }, 60000);
+  $('mOwner').hidden = session.user.email !== OWNER_EMAIL;
   setInterval(() => cloudUpload(false), 45000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) cloudUpload(false, true); });
 }
+
+// ── Gold shop (QR Ph / PayPal, approved by the owner) and About ──
+const PACKS = [[38, 158], [78, 348], [108, 448], [268, 1188]];
+const OWNER_EMAIL = 'chiomegadeveloper@gmail.com', PAYPAL_TO = '', PEND_KEY = 'castle-watch-pending';
+const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function rpc(fn, args) {
+  if (!session || !await freshToken()) throw new Error('Please sign in again.');
+  const r = await fetch(SB + '/rest/v1/rpc/' + fn, { method: 'POST', cache: 'no-store', headers: { apikey: SBK, Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) });
+  const t = await r.text(); let o = null; try { o = t ? JSON.parse(t) : null; } catch (e) {}
+  if (!r.ok) throw new Error((o && o.message) || 'Could not reach the server. Try again.');
+  return o;
+}
+async function claimGold() {
+  if (!session || !W || window.__cwLock) return;
+  try {
+    const n = +(await rpc('cw_claim_gold')) || 0;
+    if (n > 0) { W.stash.gold += n; saveGame(); log(`Your gold purchase arrived: +${n}g for the stash.`); toast(`Purchase confirmed: +${n}g added to your stash.`); cloudUpload(true); }
+  } catch (e) {}
+}
+function aboutGame() {
+  info('About the game', `<div class="shopx"><p><b style="color:var(--gold2);font-size:17px">Castle Watch</b></p><p>Raise a castle, recruit your men and hold the walls.</p><p>Created by <b>Kurama IT Solutions</b>, by solo developer <b>Chi Omega</b> of Leyte, PH.</p></div>`);
+}
+const METHOD = { qrph: 'QR Ph', paypal: 'PayPal' };
+async function myPurchases() {
+  const box = $('bgMine'); if (!box) return;
+  try {
+    const r = await sbRest('?select=php,gold,method,status,claimed,created_at&order=created_at.desc&limit=8', {}, 'castle_watch_purchases');
+    const rows = r && r.ok ? await r.json() : [];
+    lsSet(PEND_KEY, rows.some(x => x.status === 'pending' || (x.status === 'approved' && !x.claimed)) ? '1' : null);
+    if (!$('bgMine')) return;
+    $('bgMine').innerHTML = rows.length ? rows.map(x => `<div class="li"><b>${x.gold}g</b> ₱${x.php} · ${METHOD[x.method] || ''}<span class="sp"></span><span class="st-${esc(x.status)}">${x.status === 'pending' ? 'Waiting for approval' : x.status === 'approved' ? 'Approved' : 'Not approved'}</span></div>`).join('') : '<p>No purchases yet.</p>';
+  } catch (e) { box.innerHTML = '<p>Could not load your purchases.</p>'; }
+}
+function buyGold(i, method) {
+  if (!AUTH_ON || !session) return info('Buy gold', '<div class="shopx"><p>Sign in with Google at castlewatch.archieomega.pro to buy gold.</p></div>');
+  if (i == null) {
+    info('Buy gold', `<div class="shopx"><p>Choose a pack. Gold is added to your stash after the owner confirms your payment.</p><div class="gp">${PACKS.map((p, k) => `<button class="big" data-buy="${k}"><b>${p[1]}g</b><small>₱${p[0]}</small></button>`).join('')}</div><h3>Your purchases</h3><div id="bgMine"><p>Loading…</p></div></div>`);
+    claimGold(); myPurchases(); return;
+  }
+  const [php, gold] = PACKS[i];
+  if (!method) return info(`${gold}g for ₱${php}`, `<div class="shopx"><p>How would you like to pay?</p><div class="rw"><button class="big pri" data-pay="${i}|qrph">QR Ph (GCash, Maya, bank app)</button><button class="big" data-pay="${i}|paypal">PayPal</button></div><h3></h3><div class="rw"><button class="big" data-buy="">Back</button></div></div>`);
+  if (method === 'paypal' && !PAYPAL_TO) return info('PayPal', `<div class="shopx"><p>PayPal payments are being set up. Please use QR Ph for now.</p><div class="rw"><button class="big" data-buy="${i}">Back</button></div></div>`);
+  const how = method === 'qrph'
+    ? `<img src="qr-ph.png" alt="QR Ph code to pay"><div><p>1. Scan this QR Ph code with GCash, Maya or your bank app and send exactly <b>₱${php}</b>.</p><p>2. Type the <b>last 6 digits</b> of the reference number from your receipt.</p>`
+    : `<div><p>1. Send exactly <b>₱${php}</b> with PayPal to <b>${esc(PAYPAL_TO)}</b>.</p><p>2. Type the PayPal <b>transaction ID</b> from your receipt.</p>`;
+  info(`${gold}g for ₱${php} · ${METHOD[method]}`, `<div class="shopx"><div class="pay">${how}<input id="bgRef" inputmode="${method === 'qrph' ? 'numeric' : 'text'}" maxlength="${method === 'qrph' ? 6 : 24}" placeholder="${method === 'qrph' ? 'Last 6 digits' : 'Transaction ID'}" autocomplete="off"><p id="bgMsg" role="status"></p><div class="rw"><button class="big" data-buy="${i}">Back</button><button class="big pri" data-send="${i}|${method}">Submit payment</button></div></div></div></div>`);
+}
+async function sendPurchase(i, method, btn) {
+  const ref = ($('bgRef').value || '').trim(), msg = $('bgMsg');
+  if (method === 'qrph' ? !/^\d{6}$/.test(ref) : ref.length < 8) { msg.textContent = method === 'qrph' ? 'Enter the last 6 digits of the reference number.' : 'Enter the PayPal transaction ID.'; return; }
+  btn.disabled = true; msg.textContent = 'Sending…';
+  try {
+    await rpc('cw_buy', { p_method: method, p_php: PACKS[i][0], p_ref: ref });
+    lsSet(PEND_KEY, '1');
+    info('Payment sent', `<div class="shopx"><p>Thank you. Your <b>${PACKS[i][1]}g</b> will be added to your stash as soon as the owner confirms the payment.</p><div class="rw"><button class="big pri" data-buy="">My purchases</button></div></div>`);
+  } catch (e) { btn.disabled = false; msg.textContent = e.message; }
+}
+async function ownerPanel() {
+  info('Purchases (owner)', '<div class="shopx" id="ownBox"><p>Loading…</p></div>');
+  try {
+    const rows = await rpc('cw_admin_list') || [];
+    if (!$('ownBox')) return;
+    $('ownBox').innerHTML = rows.length ? rows.map(x => `<div class="li"><b>₱${x.php}</b> ${x.gold}g · ${METHOD[x.method] || ''} · ref <b>${esc(x.ref)}</b><span class="sp"></span>${esc(x.name || '')} ${esc(x.email || '')} · ${new Date(x.created_at).toLocaleString()}${x.status === 'pending' ? `<button class="big pri" data-dec="${esc(x.id)}|1">Approve</button><button class="big dan" data-dec="${esc(x.id)}|0">Reject</button>` : `<span class="st-${esc(x.status)}">${esc(x.status)}${x.status === 'approved' && x.claimed ? ' · delivered' : ''}</span>`}</div>`).join('') : '<p>No purchases yet.</p>';
+  } catch (e) { if ($('ownBox')) $('ownBox').innerHTML = `<p>${esc(e.message)}</p>`; }
+}
+$('infoB').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.buy != null) buyGold(b.dataset.buy === '' ? null : +b.dataset.buy);
+  else if (b.dataset.pay) { const [i, m] = b.dataset.pay.split('|'); buyGold(+i, m); }
+  else if (b.dataset.send) { const [i, m] = b.dataset.send.split('|'); sendPurchase(+i, m, b); }
+  else if (b.dataset.dec) { const [id, ok] = b.dataset.dec.split('|'); b.disabled = true; try { await rpc('cw_admin_decide', { p_id: id, p_approve: ok === '1' }); } catch (err) { toast(err.message); } ownerPanel(); }
+});
+$('mBuy').addEventListener('click', () => buyGold());
+$('mAbout').addEventListener('click', aboutGame);
+$('mOwner').addEventListener('click', ownerPanel);
+$('hGoldC').addEventListener('click', () => buyGold());
 initAuth();
 }
 </script>
