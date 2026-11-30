@@ -138,6 +138,8 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
 .title .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .title .big{min-width:170px;font-size:19px;min-height:50px}
 .title .tag{color:var(--stone);font-size:14px;margin:0}
+.title .gbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border-color:#dadce0;min-width:250px}
+.title .acct button{background:none;border:0;color:var(--gold,#e8c35a);font:inherit;text-decoration:underline;cursor:pointer;padding:4px}
 .title .cr{color:#7f89ad;font-size:11.5px;margin:0}
 .rot{position:absolute;z-index:8;left:50%;bottom:10px;transform:translateX(-50%);padding:6px 12px;font-size:12.5px;display:none;white-space:nowrap}
 @media (orientation:portrait) and (max-width:700px){.rot{display:block}.hb span{display:none}.hb{min-width:44px}.units{grid-template-columns:repeat(2,minmax(0,1fr))}.res .lg{display:none}}
@@ -204,7 +206,9 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
   <div class="title" id="title">
     <img data-logo alt="Castle Watch">
     <p class="tag">Raise a castle. Feed your men. Hold the walls.</p>
-    <div class="row"><button class="big pri" id="tPlay">Play</button><button class="big" id="tNew" hidden>New game</button></div>
+    <div class="row" id="tRow"><button class="big pri" id="tPlay">Play</button><button class="big" id="tNew" hidden>New game</button></div>
+    <div class="row" id="tAuth" hidden><button class="big gbtn" id="tGoogle"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.500-4.800 7.200l7.600 5.900c4.400-4.100 7-10.100 7-17.600z"/><path fill="#FBBC05" d="M10.500 28.700c-.5-1.500-.8-3-.8-4.700s.3-3.200.8-4.700l-7.900-6.100C.9 16.500 0 20.100 0 24s.9 7.500 2.600 10.800l7.900-6.100z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.600-5.900c-2.100 1.400-4.900 2.300-8.300 2.300-6.300 0-11.600-4.200-13.500-9.900l-7.900 6.100C6.500 42.600 14.600 48 24 48z"/></svg><span>Sign in with Google</span></button></div>
+    <p class="tag acct" id="tAcct" hidden></p>
     <p class="cr">Developer: Kurama Information Technology Solutions · by Chi Omega</p>
   </div>
   <button id="zoom" hidden></button>
@@ -1041,7 +1045,7 @@ const SAVE_KEY = 'castle-watch-build-g4', GAME_KEY = 'castle-watch-game-g4';
 let CLEARED = new Set();                                 // ground tiles where building has cleared away the trees and bushes for good
 const liveTree = t => !CLEARED.has(Math.floor(t.x) + ',' + Math.floor(t.y));
 function clearGround(x, y) { const k = x + ',' + y; CLEARED.add(k); if (TERRAIN.has(k) && TERRAIN.get(k) !== 'water' && TERRAIN.get(k) !== 'bridge') TERRAIN.delete(k); }
-function saveBuild() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ blocks: [...BUILD], terrain: [...TERRAIN], placed: PLACED, cleared: [...CLEARED] })); } catch (e) {} }
+function saveBuild() { if (window.__cwLock) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify({ blocks: [...BUILD], terrain: [...TERRAIN], placed: PLACED, cleared: [...CLEARED] })); } catch (e) {} }
 function loadBuild() { try { const v = localStorage.getItem(SAVE_KEY); if (v) applyPlan(JSON.parse(v)); } catch (e) {} }
 function applyPlan(o) {
   const list = Array.isArray(o) ? o : (o.blocks || []), land = Array.isArray(o) ? [] : (o.terrain || []);
@@ -1098,7 +1102,7 @@ function newGame() {
   for (const a of W.archers) if (!walkable(a.x, a.y)) Object.assign(a, spotNear(a, 2));
   saveGame();
 }
-function saveGame() { if (!W) return; try { localStorage.setItem(GAME_KEY, JSON.stringify({ v: 1, gold: W.stash.gold, men: W.archers.map(a => ({ n: a.name, u: a.unit || null })), floors: W.floors, t: simTime, food: W.food, king: W.king ? W.king.name : null, tr: W.treasureCD })); } catch (e) {} }
+function saveGame() { if (!W || window.__cwLock) return; try { localStorage.setItem(GAME_KEY, JSON.stringify({ v: 1, gold: W.stash.gold, men: W.archers.map(a => ({ n: a.name, u: a.unit || null })), floors: W.floors, t: simTime, food: W.food, king: W.king ? W.king.name : null, tr: W.treasureCD })); } catch (e) {} }
 function loadGame() { try { const o = JSON.parse(localStorage.getItem(GAME_KEY) || 'null'); return o && o.v === 1 && Array.isArray(o.men) ? o : null; } catch (e) { return null; } }
 let W, simTime = 0, selected = null, hovered = null, aidN = 0;
 function newArcher(name, x, y, energy, hunger, thirst, social, meat) {
@@ -4926,6 +4930,105 @@ function pixels(bmp) { const c = document.createElement('canvas'); c.width = S; 
   } catch (err) { toast('Could not load the game images.'); console.error(err); }
   if ('serviceWorker' in navigator) { try { await navigator.serviceWorker.register('sw.js'); } catch (e) {} }
 })();
+
+// ── Accounts: Google sign-in and cloud save (Supabase REST, no library) ──
+const AUTH_ON = /(^|\.)archieomega\.pro$/.test(location.hostname) || /[?&]auth=1/.test(location.search);
+const SB = 'https://ohaaoiiuaakidttsonxj.supabase.co', SBK = 'sb_publishable_mSgSiyp4k8cG6M5aF-myiA_zspafO0i';
+const AUTH_KEY = 'castle-watch-auth', OWNER_KEY = 'castle-watch-owner', TS_KEY = 'castle-watch-cloud-ts';
+let session = null, lastUp = null, upBusy = false;
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+function jwtUser(tok) {
+  try {
+    const b = tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const o = JSON.parse(decodeURIComponent(escape(atob(b + '==='.slice((b.length + 3) % 4)))));
+    const m = o.user_metadata || {};
+    return { id: o.sub, name: m.full_name || m.name || o.email || 'Player' };
+  } catch (e) { return null; }
+}
+function authUI(st, msg) {
+  $('tRow').hidden = st !== 'in'; $('tAuth').hidden = st !== 'out';
+  const p = $('tAcct'); p.hidden = !msg && st !== 'in'; p.textContent = msg || '';
+  if (st === 'in' && session) {
+    p.textContent = 'Signed in as ' + session.user.name + ' · ';
+    const b = document.createElement('button'); b.textContent = 'Sign out'; b.addEventListener('click', signOut); p.appendChild(b);
+  }
+}
+function setSession(o) { session = o; lsSet(AUTH_KEY, o ? JSON.stringify(o) : null); }
+async function freshToken() {
+  if (!session) return false;
+  if (session.expires_at - 90 > Date.now() / 1000) return true;
+  const r = await fetch(SB + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: SBK, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: session.refresh_token }) });
+  if (r.status === 400 || r.status === 401 || r.status === 403) { setSession(null); return false; }
+  if (!r.ok) throw new Error('auth ' + r.status);
+  const o = await r.json();
+  setSession({ access_token: o.access_token, refresh_token: o.refresh_token, expires_at: o.expires_at || Date.now() / 1000 + (o.expires_in || 3600), user: jwtUser(o.access_token) || session.user });
+  return true;
+}
+async function sbRest(q, opt = {}) {
+  if (!await freshToken()) return null;
+  return fetch(SB + '/rest/v1/castle_watch_saves' + q, { cache: 'no-store', ...opt, headers: { apikey: SBK, Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
+}
+async function cloudUpload(force, keep) {
+  if (!session || upBusy || window.__cwLock || lsGet(OWNER_KEY) !== session.user.id) return;
+  const g = lsGet(GAME_KEY), b = lsGet(SAVE_KEY), sig = g + '|' + b;
+  if (!g || (!force && sig === lastUp)) return;
+  upBusy = true;
+  try {
+    const ts = Date.now(), body = JSON.stringify({ user_id: session.user.id, game: JSON.parse(g), build: b ? JSON.parse(b) : null, ts, updated_at: new Date(ts).toISOString() });
+    const r = await sbRest('?on_conflict=user_id', { method: 'POST', body, keepalive: !!keep && body.length < 60000, headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+    if (r && r.ok) { lastUp = sig; lsSet(TS_KEY, String(ts)); }
+  } catch (e) {} finally { upBusy = false; }
+}
+function swapSave(row, uid) {
+  window.__cwLock = true;
+  try {
+    row && row.game ? localStorage.setItem(GAME_KEY, JSON.stringify(row.game)) : localStorage.removeItem(GAME_KEY);
+    row && row.build ? localStorage.setItem(SAVE_KEY, JSON.stringify(row.build)) : localStorage.removeItem(SAVE_KEY);
+    localStorage.setItem(OWNER_KEY, uid); localStorage.setItem(TS_KEY, String(row ? row.ts : 0));
+  } catch (e) {}
+  location.reload();
+}
+async function cloudSync() {
+  const uid = session.user.id, owner = lsGet(OWNER_KEY), localTs = +lsGet(TS_KEY) || 0;
+  const r = await sbRest('?select=game,build,ts&user_id=eq.' + uid);
+  if (!r) return false;
+  if (!r.ok) throw new Error('load ' + r.status);
+  const row = (await r.json())[0] || null;
+  if (owner && owner !== uid) { swapSave(row, uid); return 'reload'; }
+  if (row && row.game && row.ts > localTs) { swapSave(row, uid); return 'reload'; }
+  lsSet(OWNER_KEY, uid); if (!row) await cloudUpload(true);
+  return true;
+}
+function signIn() { location.href = SB + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + location.pathname); }
+async function signOut() {
+  saveGame(); await cloudUpload(false);
+  const tok = session && session.access_token; setSession(null); authUI('out');
+  if (tok) fetch(SB + '/auth/v1/logout?scope=local', { method: 'POST', headers: { apikey: SBK, Authorization: 'Bearer ' + tok } }).catch(() => {});
+}
+async function initAuth() {
+  if (!AUTH_ON) return;
+  $('tGoogle').addEventListener('click', signIn);
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('access_token') || h.get('error')) {
+    if (h.get('access_token')) { const u = jwtUser(h.get('access_token')); if (u) setSession({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_at: +h.get('expires_at') || Date.now() / 1000 + 3600, user: u }); }
+    history.replaceState(null, '', location.pathname + location.search);
+    if (h.get('error')) { authUI('out', 'Sign-in did not finish: ' + (h.get('error_description') || h.get('error')).replace(/\+/g, ' ')); return; }
+  }
+  if (!session) { try { session = JSON.parse(lsGet(AUTH_KEY) || 'null'); } catch (e) { session = null; } }
+  if (!session || !session.user || !session.refresh_token) { session = null; authUI('out'); return; }
+  authUI('busy', 'Loading your kingdom…');
+  try {
+    const ok = await cloudSync();
+    if (ok === 'reload') return;
+    if (!ok) { authUI('out', 'Your session ended. Please sign in again.'); return; }
+  } catch (e) { /* offline: keep playing from this device */ }
+  authUI('in');
+  setTimeout(() => cloudUpload(false), 5000);
+  setInterval(() => cloudUpload(false), 45000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cloudUpload(false, true); });
+}
+initAuth();
 }
 </script>
 </body>
