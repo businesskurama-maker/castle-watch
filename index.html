@@ -150,6 +150,8 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
 .shopx .li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 4px;border-top:1px solid rgba(255,255,255,.1);font-size:13.5px;color:var(--stone)}.shopx .li b{color:var(--ink)}.shopx .li .sp{flex:1}.shopx .li button{min-height:36px;font-size:14px;padding:4px 10px}
 .st-pending{color:var(--gold2)}.st-approved{color:var(--ok)}.st-rejected{color:#ff8a80}
 #menu .wb{grid-template-columns:1fr 1fr}
+#myBadge{position:absolute;top:66px;right:8px;z-index:6;display:grid;justify-items:center;gap:1px;background:rgba(17,23,46,.72);border:2px solid var(--goldD);border-radius:10px;padding:4px 6px 3px;cursor:pointer;max-width:96px}#myBadge img{image-rendering:pixelated;display:block}#myBadge span{font-size:10.5px;color:var(--gold2);line-height:1.1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:84px}
+@media (max-height:440px){#myBadge{top:56px}#myBadge img{width:45px;height:50px}}
 #info.full{padding:0}#info.full .win{width:100%;height:100%;max-height:100%;border-radius:0;border-width:0;background:#0a0e1c}#info.full .wb{flex:1;min-height:0;padding:8px}#info.full .shopx{height:100%}
 .wm{display:flex;gap:8px;height:100%}#wmMap{flex:1;min-width:0;border-radius:8px;background:#0d1322;overflow:hidden;position:relative}.wmSide{width:min(310px,44%);overflow-y:auto;display:flex;flex-direction:column;gap:6px}.wmSide .rw{flex-direction:column}.wmSide .li{padding:6px 2px}
 .wmSide .li img,.cmark{image-rendering:pixelated}.cmark{width:72px;height:80px;cursor:pointer;filter:drop-shadow(0 0 1px #c9cedb) drop-shadow(0 3px 3px rgba(0,0,0,.7))}.cmark.me{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 6px #f5b83d)}
@@ -230,6 +232,7 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
     <p class="tag acct" id="tAcct" hidden></p>
     <p class="cr">Developer: Kurama Information Technology Solutions · by Chi Omega</p>
   </div>
+  <button id="myBadge" hidden aria-label="Your kingdom on the world map"><img alt="" width="54" height="60"><span></span></button>
   <button id="zoom" hidden></button>
 </div>
 
@@ -5070,7 +5073,7 @@ async function cloudSync() {
 function signIn() { location.href = SB + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + location.pathname); }
 async function signOut() {
   saveGame(); await cloudUpload(false);
-  const tok = session && session.access_token; setSession(null); authUI('out');
+  const tok = session && session.access_token; setSession(null); authUI('out'); lsSet(LOOK_KEY, null); showBadge();
   if (tok) fetch(SB + '/auth/v1/logout?scope=local', { method: 'POST', headers: { apikey: SBK, Authorization: 'Bearer ' + tok } }).catch(() => {});
 }
 async function initAuth() {
@@ -5091,6 +5094,7 @@ async function initAuth() {
     if (!ok) { authUI('out', 'Your session ended. Please sign in again.'); return; }
   } catch (e) { /* offline: keep playing from this device */ }
   authUI('in');
+  showBadge(); rpc('cw_world', { p_lat: 0, p_lng: 0 }).then(d => { lsSet(PLANT_KEY, d.me ? '1' : null); showBadge(d.me); }).catch(() => {});
   setTimeout(() => { cloudUpload(false); claimGold(); claimEvents(); }, 5000);
   setInterval(() => { if (lsGet(PEND_KEY)) claimGold(); if (lsGet(PLANT_KEY)) claimEvents(); }, 60000);
   $('mOwner').hidden = session.user.email !== OWNER_EMAIL;
@@ -5251,6 +5255,14 @@ function castleBadge(icon, flag, sc = 2) {
 }
 function flagURL(f) { const c = document.createElement('canvas'); c.width = 44; c.height = 36; const g = c.getContext('2d'); g.scale(4, 4); drawFlag(g, f, 0, 0); return c.toDataURL(); }
 let wmLook = { icon: 0, flag: 0 };
+const LOOK_KEY = 'castle-watch-look', CHANGE_FEE = 48;
+function showBadge(me) {                                 // the player's own castle and banner, under the menu button
+  if (me !== undefined) lsSet(LOOK_KEY, me ? JSON.stringify({ icon: me.icon | 0, flag: me.flag | 0, name: me.name }) : null);
+  let k = null; try { k = JSON.parse(lsGet(LOOK_KEY) || 'null'); } catch (e) {}
+  const b = $('myBadge'); b.hidden = !k || !session; if (!k) return;
+  b.firstChild.src = castleBadge(k.icon, k.flag); b.lastChild.textContent = k.name;
+}
+function payFee(fee) { if (fee) { W.stash.gold -= fee; saveGame(); cloudUpload(true); } }
 function lookPicker() {
   return `<p>Choose your castle and your banner:</p><div class="pick" id="pkC">${CASTLE_SKINS.map((k, i) => `<button data-look="icon|${i}" class="${i === wmLook.icon ? 'on' : ''}" aria-label="Castle ${i + 1}"><img src="${castleBadge(i, wmLook.flag)}" width="54" height="60" alt=""></button>`).join('')}</div><div class="pick" id="pkF">${FLAGS.map((k, i) => `<button data-look="flag|${i}" class="${i === wmLook.flag ? 'on' : ''}" aria-label="Flag ${i + 1}"><img src="${flagURL(i)}" width="44" height="36" alt=""></button>`).join('')}</div>`;
 }
@@ -5274,7 +5286,7 @@ async function worldMap() {
   try {
     geo = await getPos(); saveGame(); await cloudUpload(true);
     worldData = await rpc('cw_world', { p_lat: geo.lat, p_lng: geo.lng });
-    lsSet(PLANT_KEY, worldData.me ? '1' : null); if ($('wmBox')) { $('info').classList.add('full'); renderWorld(); }
+    lsSet(PLANT_KEY, worldData.me ? '1' : null); showBadge(worldData.me); if ($('wmBox')) { $('info').classList.add('full'); renderWorld(); }
   } catch (e) { if ($('wmBox')) $('wmBox').innerHTML = `<p>${esc(e.message)}</p><div class="rw"><button class="big" data-wm="open">Try again</button></div>`; }
 }
 function whyNot(c, lvl) {
@@ -5293,7 +5305,7 @@ function renderWorld() {
   }
   wmLook = { icon: d.me.icon | 0, flag: d.me.flag | 0 };
   const list = d.castles.map(c => { const why = whyNot(c, lvl); return `<div class="li"><img src="${castleBadge(c.icon | 0, c.flag | 0)}" width="36" height="40" alt=""><span><b>${esc(c.name)}</b><br>Lv ${c.lvl} · ${c.men} men · ${c.dist >= 1000 ? (c.dist / 1000).toFixed(1) + ' km' : c.dist + ' m'}</span><span class="sp"></span>${why ? `<small>${why}</small>` : `<button class="big dan" data-wm="pick|${esc(c.id)}">Invade</button>`}</div>`; }).join('');
-  box.innerHTML = `<div class="wm"><div id="wmMap"></div><div class="wmSide"><div class="li" style="border:0"><img src="${castleBadge(wmLook.icon, wmLook.flag)}" width="45" height="50" alt=""><span><b>${esc(d.me.name)}</b><br>Level ${lvl}${lvl < 3 ? ` · ${W.xp | 0}/400 XP` : ''}${d.me.shield > 0 ? ' · shield ' + fmtLeft(d.me.shield) : ''}</span></div>${list || '<p>No other castles on the map yet.</p>'}<p id="wmMsg" role="status"></p><div class="rw"><button class="big" data-wm="open">Refresh</button><button class="big" data-wm="look">Castle and flag</button><button class="big" data-wm="move">Move my castle here</button><button class="big" data-wm="unplant">Remove from map</button></div></div></div>`;
+  box.innerHTML = `<div class="wm"><div id="wmMap"></div><div class="wmSide"><div class="li" style="border:0"><img src="${castleBadge(wmLook.icon, wmLook.flag)}" width="45" height="50" alt=""><span><b>${esc(d.me.name)}</b><br>Level ${lvl}${lvl < 3 ? ` · ${W.xp | 0}/400 XP` : ''}${d.me.shield > 0 ? ' · shield ' + fmtLeft(d.me.shield) : ''}</span></div>${list || '<p>No other castles on the map yet.</p>'}<p id="wmMsg" role="status"></p><div class="rw"><button class="big" data-wm="open">Refresh</button><button class="big" data-wm="look">Castle and banner</button><button class="big" data-wm="rename">Rename kingdom</button><button class="big" data-wm="move">Move my castle here</button><button class="big" data-wm="unplant">Remove from map</button></div></div></div>`;
   loadMapLib().then(() => {
     if (!$('wmMap') || lmap) return;
     const map = lmap = new maplibregl.Map({ container: 'wmMap', style: MAP_STYLE, center: [geo.lng, geo.lat], zoom: 17, maxZoom: 19.5, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
@@ -5316,8 +5328,12 @@ function renderWorld() {
   }).catch(() => { if ($('wmMap')) $('wmMap').innerHTML = '<p style="padding:10px">The map could not load, but the list still works.</p>'; });
 }
 function lookForm() {
+  const d = worldData; if (!d || !d.me) return; const fee = d.me.look_set ? CHANGE_FEE : 0;
+  killMap(); $('wmBox').innerHTML = `<div style="overflow-y:auto;height:100%"><p>${fee ? `Changing your castle and banner costs <b>${fee}g</b>.` : 'Your first choice of castle and banner is free. After that, each change costs ' + CHANGE_FEE + 'g.'}</p>${lookPicker()}<p id="wmMsg" role="status"></p><div class="rw"><button class="big" data-wm="open">Back</button><button class="big pri" data-wm="savelook">${fee ? `Save for ${fee}g` : 'Save'}</button></div></div>`;
+}
+function nameForm() {
   const d = worldData; if (!d || !d.me) return;
-  killMap(); $('wmBox').innerHTML = `<div style="overflow-y:auto;height:100%">${lookPicker()}<p id="wmMsg" role="status"></p><div class="rw"><button class="big" data-wm="open">Back</button><button class="big pri" data-wm="savelook">Save</button></div></div>`;
+  killMap(); $('wmBox').innerHTML = `<div style="overflow-y:auto;height:100%"><p>Renaming your kingdom costs <b>${CHANGE_FEE}g</b>.</p><input id="wmName" maxlength="24" placeholder="Kingdom name" value="${esc(d.me.name)}"><p id="wmMsg" role="status"></p><div class="rw"><button class="big" data-wm="open">Back</button><button class="big pri" data-wm="savename">Rename for ${CHANGE_FEE}g</button></div></div>`;
 }
 function invadePick(id) {
   const c = worldData && worldData.castles.find(x => x.id === id); if (!c) return;
@@ -5358,7 +5374,17 @@ async function worldAct(act, arg, btn) {
       geo = await getPos(); await rpc('cw_plant', { p_lat: geo.lat, p_lng: geo.lng, p_name: name, p_icon: wmLook.icon, p_flag: wmLook.flag }); return worldMap();
     }
     if (act === 'look') return lookForm();
-    if (act === 'savelook') { btn.disabled = true; const m = worldData.me; await rpc('cw_plant', { p_lat: m.lat, p_lng: m.lng, p_name: m.name, p_icon: wmLook.icon, p_flag: wmLook.flag }); return worldMap(); }
+    if (act === 'savelook' || act === 'savename') {
+      const m = worldData.me, look = act === 'savelook', name = look ? m.name : ($('wmName').value || '').trim();
+      if (look ? (wmLook.icon === (m.icon | 0) && wmLook.flag === (m.flag | 0)) : name === m.name) return worldMap();
+      const fee = look && !m.look_set ? 0 : CHANGE_FEE;
+      if (W.stash.gold < fee) { msg.textContent = `You need ${fee}g for this. You have ${W.stash.gold | 0}g.`; return; }
+      btn.disabled = true;
+      await rpc('cw_plant', { p_lat: m.lat, p_lng: m.lng, p_name: name, p_icon: look ? wmLook.icon : m.icon | 0, p_flag: look ? wmLook.flag : m.flag | 0 });
+      payFee(fee); if (fee) toast(look ? `New castle and banner raised (-${fee}g).` : `Your kingdom is now called ${name} (-${fee}g).`);
+      return worldMap();
+    }
+    if (act === 'rename') return nameForm();
     if (act === 'unplant') return ask('Remove from map', 'Take your castle off the world map? You cannot invade or be invaded until you plant it again.', 'Remove my castle', async () => { try { await rpc('cw_unplant'); } catch (e) { toast(e.message); } worldMap(); });
   } catch (e) { if (btn) btn.disabled = false; if (msg) msg.textContent = e.message; }
 }
@@ -5414,6 +5440,7 @@ $('infoB').addEventListener('change', e => {
 });
 $('mWorld').addEventListener('click', worldMap);
 $('worldBtn').addEventListener('click', worldMap);
+$('myBadge').addEventListener('click', worldMap);
 $('mPris').addEventListener('click', prisonersPanel);
 $('hLvC').addEventListener('click', () => toast(`Castle level ${lvlOf(W.xp)} · ${W.xp | 0} XP · next level at ${lvlOf(W.xp) ** 2 * 100} XP`));
 initAuth();
