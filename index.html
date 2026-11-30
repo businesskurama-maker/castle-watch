@@ -150,7 +150,12 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
 .shopx .li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 4px;border-top:1px solid rgba(255,255,255,.1);font-size:13.5px;color:var(--stone)}.shopx .li b{color:var(--ink)}.shopx .li .sp{flex:1}.shopx .li button{min-height:36px;font-size:14px;padding:4px 10px}
 .st-pending{color:var(--gold2)}.st-approved{color:var(--ok)}.st-rejected{color:#ff8a80}
 #menu .wb{grid-template-columns:1fr 1fr}
-#wmMap{height:min(44vh,280px);border-radius:8px;margin:0 0 8px;background:#1a2030;z-index:0}
+#info.full{padding:0}#info.full .win{width:100%;height:100%;max-height:100%;border-radius:0;border-width:0;background:#0a0e1c}#info.full .wb{flex:1;min-height:0;padding:8px}#info.full .shopx{height:100%}
+.wm{display:flex;gap:8px;height:100%}#wmMap{flex:1;min-width:0;border-radius:8px;background:#0d1322;overflow:hidden;position:relative}.wmSide{width:min(310px,44%);overflow-y:auto;display:flex;flex-direction:column;gap:6px}.wmSide .rw{flex-direction:column}.wmSide .li{padding:6px 2px}
+.wmSide .li img,.cmark{image-rendering:pixelated}.cmark{width:60px;height:80px;cursor:pointer;filter:drop-shadow(0 3px 3px rgba(0,0,0,.7))}.cmark.me{filter:drop-shadow(0 0 5px #f5b83d)}
+.medot{width:16px;height:16px;border-radius:50%;background:#3b82f6;border:3px solid #fff;box-shadow:0 0 0 6px rgba(59,130,246,.3)}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.pick button{background:rgba(255,255,255,.06);border:2px solid var(--edge);border-radius:8px;padding:4px;line-height:0;cursor:pointer}.pick button.on{border-color:var(--gold2);background:rgba(245,184,61,.22)}.pick img{image-rendering:pixelated}
+.maplibregl-ctrl-attrib{font-size:10px;background:rgba(10,14,28,.7)!important;color:#8a93b5}.maplibregl-ctrl-attrib a{color:#aab3d1}
 .shopx .li input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0}.shopx label.li{cursor:pointer}.shopx small{color:var(--mute)}
 .title .cr{color:#7f89ad;font-size:11.5px;margin:0}
 .rot{position:absolute;z-index:8;left:50%;bottom:10px;transform:translateX(-50%);padding:6px 12px;font-size:12.5px;display:none;white-space:nowrap}
@@ -4197,6 +4202,24 @@ function animalFrame(an) {
   const st = an.moving && Math.floor(an.walkT * (an.state === 'flee' ? 3.5 : 6)) % 2;
   return frame(k + (st ? 'B' : 'A'), G[k + (st ? 'B' : 'A')], flip);
 }
+function drawSickBed(a) {                               // a wounded man carried home: a bed of fresh grass and a dextrose drip while he recovers
+  const z = BUILD.get('0,' + Math.floor(a.x) + ',' + Math.floor(a.y)) === 'floor' ? 3 : 0, [cx, cy] = scr(a.x, a.y, z), b0 = a.x + a.y + z / 16 + .005;
+  for (let dy = -6; dy <= 7; dy++) for (let dx = -15; dx <= 15; dx++) {
+    const edge = Math.abs(dx) / 15 + Math.abs(dy) / 6.5 + (hash2(dx, dy, 41) - .5) * .18;
+    if (edge > 1) continue;
+    const h = hash2(dx, dy, 43), blade = ((dx + dy * 2 + 64) % 4 === 0) || ((dx - dy * 2 + 64) % 6 === 0);
+    const c = h > .92 ? [176, 224, 120] : blade ? [58, 122, 52] : h < .1 ? [196, 190, 96] : [96, 168, 72];
+    plot(cx + dx, cy + dy - 2, c[0], c[1], c[2], b0 + dy / 8 + .25);
+  }
+  const px = cx + 13, d = b0 + .9, drop = Math.floor(simTime * 2) % 6;
+  for (let u = 0; u <= 25; u++) plot(px, cy - 2 - u, 170, 176, 190, d);                        // the stand
+  for (const dx of [-2, -1, 1, 2]) plot(px + dx, cy - 2, 120, 126, 140, d);
+  for (let dx = -4; dx <= 0; dx++) plot(px + dx, cy - 27, 170, 176, 190, d);                   // the hook arm
+  for (let u = 0; u < 7; u++) for (let dx = -6; dx <= -3; dx++) plot(px + dx, cy - 26 + u, u < 2 ? 236 : 150, u < 2 ? 244 : 214, u < 2 ? 250 : 246, d);   // the dextrose bag
+  plot(px - 5, cy - 26, 255, 255, 255, d); plot(px - 4, cy - 26, 255, 255, 255, d);
+  for (let u = 0; u < 9; u++) plot(px - 5, cy - 19 + u, u === drop ? 120 : 216, u === drop ? 200 : 228, 246, d);   // the tube, with a drop running down
+  for (let dx = 0; dx < 5; dx++) plot(px - 6 - dx, cy - 10 + Math.floor(dx / 2), 216, 228, 246, d);
+}
 function drawStrawBed(x, y, z) {                        // a soft bed of dry grass stalks for a king with no room of his own
   const [cx, cy] = scr(x, y, z), b0 = x + y + z / 16 + .005;
   for (let dy = -7; dy <= 8; dy++) for (let dx = -16; dx <= 16; dx++) {
@@ -4309,6 +4332,7 @@ function render() {
   out.data.set(COMP);
   for (const f of W.fires) drawFire(f);
   if (W.portal) { drawPortal(W.portal.a, W.portal.t); drawPortal(W.portal.b, W.portal.t); }
+  for (const a of W.archers) if (a.act && a.act.type === 'recover' && a.act.long) drawSickBed(a);
   { const K = W.king, ka = K && K.act; if (ka && ka.type === 'ksleep' && ka.bed && !ka.bed.on && (ka.phase === 'sleep' || dist(K, ka.bed) < 2.5)) drawStrawBed(ka.bed.x, ka.bed.y, 3); }
   if (W.bandits && (W.bandits.fighting || W.bandits.state !== 'hide')) drawFire(W.bandits.fire);
   if (!(editMode && editLevel < 0)) { drawTableFood(); drawSacks(); }
@@ -4909,7 +4933,7 @@ function refreshShop() {
 }
 function closePanels() { $('drawer').classList.remove('on'); for (const id of ['shop', 'menu', 'info']) $(id).hidden = true; }
 function openDrawer(tab) { const d = $('drawer'), same = d.classList.contains('on') && d.dataset.tab === tab; closePanels(); if (same) return; d.dataset.tab = tab; d.classList.add('on'); $('cards').hidden = tab !== 'army'; $('journal').hidden = tab !== 'log'; $('tabArmy').classList.toggle('on', tab === 'army'); $('tabLog').classList.toggle('on', tab === 'log'); }
-function info(title, html) { closePanels(); $('infoT').textContent = title; $('infoB').innerHTML = html; $('info').hidden = false; }
+function info(title, html) { closePanels(); $('info').classList.remove('full'); if (typeof killMap === 'function') killMap(); $('infoT').textContent = title; $('infoB').innerHTML = html; $('info').hidden = false; }
 function goFull() { try { const el = document.documentElement; (document.fullscreenElement ? Promise.resolve() : el.requestFullscreen()).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) {} }
 let hudNight = null;
 function updateHUD() {
@@ -5161,12 +5185,66 @@ function getPos() {
         e => rej(new Error(e.code === 1 ? 'Allow location access for Castle Watch to use the world map.' : 'Could not get your location. Try again outdoors.')), { enableHighAccuracy: true, timeout: 20000, maximumAge: 4000 })
     : rej(new Error('This device has no GPS.')));
 }
-function loadLeaflet() {
-  return window.L ? Promise.resolve() : new Promise((res, rej) => {
-    const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(c);
-    const j = document.createElement('script'); j.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; j.onload = res; j.onerror = () => rej(new Error('map')); document.head.appendChild(j);
+function loadMapLib() {
+  return window.maplibregl ? Promise.resolve() : new Promise((res, rej) => {
+    const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'; document.head.appendChild(c);
+    const j = document.createElement('script'); j.src = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js'; j.onload = res; j.onerror = () => rej(new Error('map')); document.head.appendChild(j);
   });
 }
+function killMap() { if (lmap) { try { lmap.remove(); } catch (e) {} lmap = null; } }
+// a dark map of nothing but land, water and roads
+const MAP_STYLE = { version: 8, sources: { o: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' } }, layers: [
+  { id: 'land', type: 'background', paint: { 'background-color': '#151b2e' } },
+  { id: 'sea', type: 'fill', source: 'o', 'source-layer': 'water', paint: { 'fill-color': '#0a2f55' } },
+  { id: 'river', type: 'line', source: 'o', 'source-layer': 'waterway', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0f3c6b', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, .8, 14, 2, 19, 7] } },
+  { id: 'road', type: 'line', source: 'o', 'source-layer': 'transportation', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!', ['in', ['get', 'class'], ['literal', ['rail', 'transit', 'ferry', 'aerialway', 'pier']]]]], layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], '#7b84a6', ['secondary', 'tertiary'], '#636b8c', '#4a5170'], 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 8, .4, 13, 1.2, 16, 4, 19, 16] } }] };
+// ten castles and twenty flags, drawn pixel by pixel
+const CASTLE_SKINS = [['#b9bec9', '#7d8494', '#c0392b', 0], ['#d9c08a', '#a88b52', '#2e6fb7', 1], ['#6b7186', '#3f4459', '#8e44ad', 2], ['#c76b4a', '#8a3f28', '#2c3e50', 3], ['#eef1f6', '#b4bccb', '#27ae60', 4],
+  ['#8fa57a', '#5d7350', '#7a4b2a', 1], ['#9fd3e6', '#5b9fb8', '#f5f7fa', 2], ['#3a3d4a', '#1f2129', '#e67e22', 0], ['#9a6b43', '#69462a', '#c0392b', 4], ['#e8c35a', '#b08a2e', '#7b241c', 3]];
+const CASTLE_SHAPES = [
+  { t: [[1, 6, 15, 0], [17, 6, 15, 0]], w: [6, 12, 9] }, { t: [[7, 10, 16, 1]], w: [2, 20, 7] }, { t: [[1, 5, 12, 1], [9, 6, 18, 1], [18, 5, 12, 1]], w: [4, 16, 7] },
+  { t: [[8, 8, 14, 0], [1, 4, 10, 1], [19, 4, 10, 1]], w: [3, 18, 8] }, { t: [[2, 7, 13, 1], [15, 7, 17, 1]], w: [7, 10, 8] }];
+const FLAGS = [[0, '#d8362b', '#f5f7fa'], [1, '#1f4fa8', '#f5b83d'], [2, '#f5f7fa', '#d8362b'], [3, '#1b7a3e', '#f5f7fa'], [4, '#111318', '#f5b83d'], [5, '#8e44ad', '#f5b83d'], [6, '#f5f7fa', '#d8362b'], [7, '#1f4fa8', '#f5f7fa'], [8, '#1b7a3e', '#f5b83d'], [9, '#d8362b', '#111318'],
+  [0, '#111318', '#d8362b'], [1, '#f5f7fa', '#1b7a3e'], [2, '#1f4fa8', '#f5b83d'], [3, '#f5b83d', '#111318'], [4, '#d8362b', '#f5f7fa'], [5, '#1b7a3e', '#f5f7fa'], [6, '#111318', '#f5b83d'], [7, '#e67e22', '#111318'], [8, '#f5f7fa', '#1f4fa8'], [9, '#f5b83d', '#8e44ad']];
+function drawFlag(g, f, x, y) {                          // 9 by 6 pixels
+  const [p, a, b] = FLAGS[f % 20], R = (c, X, Y, W2, H) => { g.fillStyle = c; g.fillRect(x + X, y + Y, W2, H); };
+  R(a, 0, 0, 9, 6);
+  if (p === 0) R(b, 0, 3, 9, 3); else if (p === 1) R(b, 5, 0, 4, 6); else if (p === 2) { R(b, 3, 0, 2, 6); R(b, 0, 2, 9, 2); } else if (p === 3) R(b, 0, 2, 9, 2);
+  else if (p === 4) { R(b, 0, 0, 4, 3); R(b, 4, 3, 5, 3); } else if (p === 5) { R(b, 0, 0, 9, 1); R(b, 0, 5, 9, 1); R(b, 0, 0, 1, 6); R(b, 8, 0, 1, 6); }
+  else if (p === 6) { R(b, 3, 1, 3, 4); R(b, 2, 2, 5, 2); } else if (p === 7) { for (let i = 0; i < 6; i++) R(b, 9 - Math.ceil((i + 1) * 1.5), i, Math.ceil((i + 1) * 1.5), 1); }
+  else if (p === 8) { R(b, 3, 0, 3, 6); } else { for (let i = 0; i < 3; i++) { R(b, 0, i, i + 1, 1); R(b, 0, 5 - i, i + 1, 1); } }
+}
+const BADGES = {};
+function castleBadge(icon, flag, sc = 2) {
+  const key = icon + '|' + flag + '|' + sc; if (BADGES[key]) return BADGES[key];
+  const c = document.createElement('canvas'); c.width = 30 * sc; c.height = 40 * sc; const g = c.getContext('2d'); g.scale(sc, sc);
+  const [wall, dark, roof, sh] = CASTLE_SKINS[icon % 10], S = CASTLE_SHAPES[sh], G = 40, R = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  const [wx, ww, wh] = S.w; R(wall, wx, G - wh, ww, wh); R(dark, wx, G - 2, ww, 2);
+  for (let x = wx; x < wx + ww; x += 4) R(wall, x, G - wh - 2, 2, 2);
+  let top = null;
+  for (const [tx, tw, th, cone] of S.t) {
+    R(wall, tx, G - th, tw, th); R(dark, tx + tw - 2, G - th, 2, th); R('#141824', tx + (tw >> 1) - 1, G - th + 4, 1, 3);
+    let ty = G - th;
+    if (cone) { const hh = Math.ceil(tw / 2) + 1; for (let i = 0; i < hh; i++) R(roof, tx - 1 + i, ty - 1 - i, tw + 2 - i * 2, 1); ty -= hh; }
+    else { R(wall, tx - 1, ty - 2, tw + 2, 2); for (let x = tx - 1; x < tx + tw + 1; x += 3) R(wall, x, ty - 4, 2, 2); ty -= 4; }
+    if (!top || ty < top.y) top = { x: tx + (tw >> 1), y: ty };
+  }
+  R('#141824', 11, G - 6, 3, 6); R('#141824', 10, G - 5, 5, 5);                           // the gate
+  R('#e9e2c8', top.x, top.y - 9, 1, 9); drawFlag(g, flag, top.x + 1, top.y - 9);
+  return (BADGES[key] = c.toDataURL());
+}
+function flagURL(f) { const c = document.createElement('canvas'); c.width = 36; c.height = 24; const g = c.getContext('2d'); g.scale(4, 4); drawFlag(g, f, 0, 0); return c.toDataURL(); }
+let wmLook = { icon: 0, flag: 0 };
+function lookPicker() {
+  return `<p>Choose your castle and your flag:</p><div class="pick" id="pkC">${CASTLE_SKINS.map((k, i) => `<button data-look="icon|${i}" class="${i === wmLook.icon ? 'on' : ''}" aria-label="Castle ${i + 1}"><img src="${castleBadge(i, wmLook.flag)}" width="45" height="60" alt=""></button>`).join('')}</div><div class="pick" id="pkF">${FLAGS.map((k, i) => `<button data-look="flag|${i}" class="${i === wmLook.flag ? 'on' : ''}" aria-label="Flag ${i + 1}"><img src="${flagURL(i)}" width="36" height="24" alt=""></button>`).join('')}</div>`;
+}
+function setLook(kind, v) {
+  wmLook[kind] = v;
+  document.querySelectorAll('#pkC button').forEach((b, i) => { b.classList.toggle('on', i === wmLook.icon); b.firstChild.src = castleBadge(i, wmLook.flag); });
+  document.querySelectorAll('#pkF button').forEach((b, i) => b.classList.toggle('on', i === wmLook.flag));
+}
+function ring(lng, lat, m) { const pts = []; for (let i = 0; i <= 48; i++) { const t = i / 48 * 2 * Math.PI; pts.push([lng + m * Math.cos(t) / (111320 * Math.cos(lat * Math.PI / 180)), lat + m * Math.sin(t) / 110540]); } return pts; }
 function uniqueName(n, men) { let k = String(n || 'Recruit').slice(0, 20), i = 2; while (men.some(m => m.n === k)) k = n + ' ' + 'I'.repeat(i++); return k; }
 function applyRoster(fn) {                               // men lost, won back or gold taken: rewrite the save and muster the company afresh
   saveGame(); const o = loadGame(); if (!o) return;
@@ -5177,11 +5255,11 @@ function applyRoster(fn) {                               // men lost, won back o
 }
 async function worldMap() {
   if (!AUTH_ON || !session) return needSign('World map');
-  info('World map', '<div class="shopx" id="wmBox"><p>Finding your location…</p></div>');
+  info('World map', '<div class="shopx" id="wmBox"><p>Finding your location…</p></div>'); $('info').classList.add('full');
   try {
     geo = await getPos(); saveGame(); await cloudUpload(true);
     worldData = await rpc('cw_world', { p_lat: geo.lat, p_lng: geo.lng });
-    lsSet(PLANT_KEY, worldData.me ? '1' : null); renderWorld();
+    lsSet(PLANT_KEY, worldData.me ? '1' : null); if ($('wmBox')) { $('info').classList.add('full'); renderWorld(); }
   } catch (e) { if ($('wmBox')) $('wmBox').innerHTML = `<p>${esc(e.message)}</p><div class="rw"><button class="big" data-wm="open">Try again</button></div>`; }
 }
 function whyNot(c, lvl) {
@@ -5193,22 +5271,37 @@ function whyNot(c, lvl) {
 }
 function renderWorld() {
   const box = $('wmBox'); if (!box || !worldData) return; const d = worldData, lvl = lvlOf(W.xp);
-  if (lmap) { try { lmap.remove(); } catch (e) {} lmap = null; }
+  killMap();
   if (!d.me) {
-    box.innerHTML = `<p>Plant your castle on the real-world map. Other players who walk within <b>30 meters</b> of it can invade you, and you can invade theirs once you reach level 3.</p><p><b style="color:var(--gold2)">Nearby players will see this spot on their map.</b> Choose a public place such as a park or plaza, not your home.</p><input id="wmName" maxlength="24" placeholder="Castle name" value="${esc((session.user.name || 'My').split(' ')[0].slice(0, 14))}'s Keep"><p id="wmMsg" role="status"></p><div class="rw"><button class="big pri" data-wm="plant">Plant my castle here</button></div>`;
+    box.innerHTML = `<div style="overflow-y:auto;height:100%"><p>Plant your castle on the real-world map. Other players who walk within <b>30 meters</b> of it can invade you, and you can invade theirs once you reach level 3.</p><p><b style="color:var(--gold2)">Nearby players will see this spot on their map.</b> Choose a public place such as a park or plaza, not your home.</p><input id="wmName" maxlength="24" placeholder="Castle name" value="${esc((session.user.name || 'My').split(' ')[0].slice(0, 14))}'s Keep">${lookPicker()}<p id="wmMsg" role="status"></p><div class="rw"><button class="big pri" data-wm="plant">Plant my castle here</button></div></div>`;
     return;
   }
-  const list = d.castles.map(c => { const why = whyNot(c, lvl); return `<div class="li"><b>${esc(c.name)}</b> Lv ${c.lvl} · ${c.men} men · ${c.dist >= 1000 ? (c.dist / 1000).toFixed(1) + ' km' : c.dist + ' m'}<span class="sp"></span>${why ? `<small>${why}</small>` : `<button class="big dan" data-wm="pick|${esc(c.id)}">Invade</button>`}</div>`; }).join('');
-  box.innerHTML = `<div id="wmMap"></div><p><b>${esc(d.me.name)}</b> · Level ${lvl}${lvl < 3 ? ` · ${W.xp | 0}/400 XP to level 3` : ''}${d.me.shield > 0 ? ' · shielded for ' + fmtLeft(d.me.shield) : ''}</p>${list || '<p>No other castles within 5 km yet.</p>'}<p id="wmMsg" role="status"></p><div class="rw"><button class="big" data-wm="open">Refresh</button><button class="big" data-wm="move">Move my castle here</button><button class="big" data-wm="unplant">Remove from map</button></div>`;
-  loadLeaflet().then(() => {
+  wmLook = { icon: d.me.icon | 0, flag: d.me.flag | 0 };
+  const list = d.castles.map(c => { const why = whyNot(c, lvl); return `<div class="li"><img src="${castleBadge(c.icon | 0, c.flag | 0)}" width="24" height="32" alt=""><span><b>${esc(c.name)}</b><br>Lv ${c.lvl} · ${c.men} men · ${c.dist >= 1000 ? (c.dist / 1000).toFixed(1) + ' km' : c.dist + ' m'}</span><span class="sp"></span>${why ? `<small>${why}</small>` : `<button class="big dan" data-wm="pick|${esc(c.id)}">Invade</button>`}</div>`; }).join('');
+  box.innerHTML = `<div class="wm"><div id="wmMap"></div><div class="wmSide"><div class="li" style="border:0"><img src="${castleBadge(wmLook.icon, wmLook.flag)}" width="30" height="40" alt=""><span><b>${esc(d.me.name)}</b><br>Level ${lvl}${lvl < 3 ? ` · ${W.xp | 0}/400 XP` : ''}${d.me.shield > 0 ? ' · shield ' + fmtLeft(d.me.shield) : ''}</span></div>${list || '<p>No other castles within 5 km yet.</p>'}<p id="wmMsg" role="status"></p><div class="rw"><button class="big" data-wm="open">Refresh</button><button class="big" data-wm="look">Castle and flag</button><button class="big" data-wm="move">Move my castle here</button><button class="big" data-wm="unplant">Remove from map</button></div></div></div>`;
+  loadMapLib().then(() => {
     if (!$('wmMap') || lmap) return;
-    lmap = L.map('wmMap', { zoomControl: true, attributionControl: true }).setView([geo.lat, geo.lng], 18);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(lmap);
-    L.circleMarker([geo.lat, geo.lng], { radius: 7, color: '#fff', weight: 2, fillColor: '#3b82f6', fillOpacity: 1 }).addTo(lmap).bindTooltip('You');
-    L.circle([d.me.lat, d.me.lng], { radius: 30, color: '#f5b83d', weight: 2, fillOpacity: .18 }).addTo(lmap).bindTooltip(d.me.name + ' (yours)');
-    for (const c of d.castles) L.circle([c.lat, c.lng], { radius: 30, color: c.shield > 0 || c.lvl < 3 ? '#8a93b5' : '#d8362b', weight: 2, fillOpacity: .22 }).addTo(lmap).bindTooltip(`${c.name} · Lv ${c.lvl}`);
-    setTimeout(() => lmap && lmap.invalidateSize(), 60);
-  }).catch(() => { if ($('wmMap')) $('wmMap').outerHTML = '<p>The map picture could not load, but the list below still works.</p>'; });
+    const map = lmap = new maplibregl.Map({ container: 'wmMap', style: MAP_STYLE, center: [geo.lng, geo.lat], zoom: 17, maxZoom: 19.5, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
+    map.touchZoomRotate.disableRotation();
+    map.on('load', () => {
+      if (lmap !== map) return;
+      const feats = [{ type: 'Feature', properties: { k: 'me' }, geometry: { type: 'Polygon', coordinates: [ring(d.me.lng, d.me.lat, 30)] } }]
+        .concat(d.castles.map(c => ({ type: 'Feature', properties: { k: c.shield > 0 || c.lvl < 3 ? 'safe' : 'foe' }, geometry: { type: 'Polygon', coordinates: [ring(c.lng, c.lat, 30)] } })));
+      map.addSource('terr', { type: 'geojson', data: { type: 'FeatureCollection', features: feats } });
+      const col = ['match', ['get', 'k'], 'me', '#f5b83d', 'foe', '#e2473c', '#8a93b5'];
+      map.addLayer({ id: 'terr-f', type: 'fill', source: 'terr', paint: { 'fill-color': col, 'fill-opacity': .2 } });
+      map.addLayer({ id: 'terr-l', type: 'line', source: 'terr', paint: { 'line-color': col, 'line-width': 2 } });
+      const mark = (c, mine) => { const el = document.createElement('img'); el.className = 'cmark' + (mine ? ' me' : ''); el.src = castleBadge(c.icon | 0, c.flag | 0); el.alt = c.name; el.title = c.name; new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([c.lng, c.lat]).addTo(map); return el; };
+      mark(d.me, true).addEventListener('click', () => toast(d.me.name + ' · your castle'));
+      for (const c of d.castles) mark(c).addEventListener('click', () => { const why = whyNot(c, lvl); why ? toast(`${c.name} · Lv ${c.lvl} · ${why}`) : invadePick(c.id); });
+      const dot = document.createElement('div'); dot.className = 'medot'; new maplibregl.Marker({ element: dot }).setLngLat([geo.lng, geo.lat]).addTo(map);
+    });
+    setTimeout(() => lmap === map && map.resize(), 80);
+  }).catch(() => { if ($('wmMap')) $('wmMap').innerHTML = '<p style="padding:10px">The map could not load, but the list still works.</p>'; });
+}
+function lookForm() {
+  const d = worldData; if (!d || !d.me) return;
+  killMap(); $('wmBox').innerHTML = `<div style="overflow-y:auto;height:100%">${lookPicker()}<p id="wmMsg" role="status"></p><div class="rw"><button class="big" data-wm="open">Back</button><button class="big pri" data-wm="savelook">Save</button></div></div>`;
 }
 function invadePick(id) {
   const c = worldData && worldData.castles.find(x => x.id === id); if (!c) return;
@@ -5246,8 +5339,10 @@ async function worldAct(act, arg, btn) {
     if (act === 'plant' || act === 'move') {
       const name = act === 'plant' ? ($('wmName').value || '').trim() : worldData.me.name;
       btn.disabled = true; if (msg) msg.textContent = 'Reading your GPS…';
-      geo = await getPos(); await rpc('cw_plant', { p_lat: geo.lat, p_lng: geo.lng, p_name: name }); return worldMap();
+      geo = await getPos(); await rpc('cw_plant', { p_lat: geo.lat, p_lng: geo.lng, p_name: name, p_icon: wmLook.icon, p_flag: wmLook.flag }); return worldMap();
     }
+    if (act === 'look') return lookForm();
+    if (act === 'savelook') { btn.disabled = true; const m = worldData.me; await rpc('cw_plant', { p_lat: m.lat, p_lng: m.lng, p_name: m.name, p_icon: wmLook.icon, p_flag: wmLook.flag }); return worldMap(); }
     if (act === 'unplant') return ask('Remove from map', 'Take your castle off the world map? You cannot invade or be invaded until you plant it again.', 'Remove my castle', async () => { try { await rpc('cw_unplant'); } catch (e) { toast(e.message); } worldMap(); });
   } catch (e) { if (btn) btn.disabled = false; if (msg) msg.textContent = e.message; }
 }
@@ -5293,6 +5388,7 @@ async function claimEvents() {
 $('infoB').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.wm) { const [a, arg] = b.dataset.wm.split('|'); worldAct(a, arg, b); }
+  else if (b.dataset.look) { const [k, v] = b.dataset.look.split('|'); setLook(k, +v); }
   else if (b.dataset.cap) { const [id, a] = b.dataset.cap.split('|'); captiveAct(id, a, b); }
 });
 $('infoB').addEventListener('change', e => {
