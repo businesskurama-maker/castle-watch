@@ -150,6 +150,8 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
 .shopx .li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 4px;border-top:1px solid rgba(255,255,255,.1);font-size:13.5px;color:var(--stone)}.shopx .li b{color:var(--ink)}.shopx .li .sp{flex:1}.shopx .li button{min-height:36px;font-size:14px;padding:4px 10px}
 .st-pending{color:var(--gold2)}.st-approved{color:var(--ok)}.st-rejected{color:#ff8a80}
 #menu .wb{grid-template-columns:1fr 1fr}
+#specBar{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;padding:6px 8px 6px 16px;border-color:#6d120c;background:linear-gradient(#e2473c,#8f1d15);color:#fff;font-size:15px;white-space:nowrap}#specBar .big{min-height:36px;font-size:14px;padding:2px 14px}
+.spec .hud.tr,.spec .hud.tl,.spec #myBadge{display:none!important}
 #myBadge{position:absolute;top:66px;right:8px;z-index:6;display:grid;justify-items:center;gap:1px;background:rgba(17,23,46,.72);border:2px solid var(--goldD);border-radius:10px;padding:4px 6px 3px;cursor:pointer;max-width:96px}#myBadge img{image-rendering:pixelated;display:block}#myBadge span{font-size:10.5px;color:var(--gold2);line-height:1.1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:84px}
 @media (max-height:440px){#myBadge{top:56px}#myBadge img{width:45px;height:50px}}
 #info.full{padding:0}#info.full .win{width:100%;height:100%;max-height:100%;border-radius:0;border-width:0;background:#0a0e1c}#info.full .wb{flex:1;min-height:0;padding:8px}#info.full .shopx{height:100%}
@@ -232,6 +234,7 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
     <p class="tag acct" id="tAcct" hidden></p>
     <p class="cr">Developer: Kurama Information Technology Solutions · by Chi Omega</p>
   </div>
+  <div id="specBar" class="plate" hidden><span id="specT"></span><button class="big" id="specSkip">Skip</button></div>
   <button id="myBadge" hidden aria-label="Your kingdom on the world map"><img alt="" width="54" height="60"><span></span></button>
   <button id="zoom" hidden></button>
 </div>
@@ -1842,7 +1845,18 @@ function decide(a) {
     if (a.unit === 'hunter' && a.energy > 35 && a.huntCD <= 0 && a.meat === 0) o.push(['hunt', 2.2]);
     if (a.unit === 'hunter' && a.energy > 35 && a.meat === 0 && W.crit) { if (simTime > (a.forageCD || 0) && forageTarget(a)) o.push(['forage', 1.9 + Math.random() * .6]); if (simTime > (a.fishCD || 0) && W.schools.some(k => k.n > 0)) o.push(['fish', 1.9 + Math.random() * .6]); }
     if (a.unit === 'assassin') o.push(['lurk', 1.6]);
-    if (a.unit === 'farmer') o.push(['farm', 1.7]);
+    if (a.unit === 'farmer') {                           // no two farmers live alike: each works his own hours, then follows a whim of his own
+      a.mood = a.mood || rnd(.5, 1.7);
+      if (simTime > (a.farmCD || 0)) o.push(['farm', 1.7]);
+      else {
+        if (!(a.whimT > simTime)) { a.whimT = simTime + rnd(25, 45); a.whim = Math.random(); }
+        const r = a.whim;
+        if (r < .2 && W.pens && W.pens.length) o.push(['tend', 1.6]);
+        else if (r < .36) o.push(['lurk', 1.5]);
+        else if (r < .5 && a.energy > 40 && a.huntCD <= 0 && a.meat === 0) o.push(['hunt', 1.5]);
+        else if (r < .62 && !(a.swimCD > 0) && a.energy > 30) o.push(['swim', 1.4]);
+      }
+    }
     if (a.unit === 'farmer' && W.pens && simTime > (a.ranchCD || 0) && ranchJob(a)) o.push(['ranch', 2]);
     if (a.unit === 'wizard') o.push(W.king && Math.random() < .85 ? ['attend', 1.5] : ['lurk', 1.2]);
     if (a.unit === 'mage' && W.king) o.push(['attend', .9]);
@@ -2131,7 +2145,7 @@ function updateArcher(a, dt) {
   const ac = a.act; if (!ac) return;
   ac.t += dt;
   if (['camp', 'join'].includes(ac.type) && ['linger', 'wait', 'sleep'].includes(ac.phase) && a.thirst > 85 && !a.waterskin) { endAct(a); return; }
-  if (ac.phase === 'go' && ac.t > 45 && !['night', 'aid', 'march', 'escort', 'guard', 'bind', 'tax', 'throne', 'dine', 'kcook', 'settable', 'fetch', 'stock', 'getspear', 'kstroll', 'korder', 'ksleep', 'kguard', 'kcr', 'lurk', 'farm', 'attend', 'portal', 'forage', 'fish', 'ranch'].includes(ac.type)) { endAct(a); return; }   // long walks with their own time limits are exempt
+  if (ac.phase === 'go' && ac.t > 45 && !['night', 'aid', 'march', 'escort', 'guard', 'bind', 'tax', 'throne', 'dine', 'kcook', 'settable', 'fetch', 'stock', 'getspear', 'kstroll', 'korder', 'ksleep', 'kguard', 'kcr', 'lurk', 'farm', 'attend', 'portal', 'forage', 'fish', 'ranch', 'tend'].includes(ac.type)) { endAct(a); return; }   // long walks with their own time limits are exempt
   if (ac.type === 'night' && ac.phase === 'go' && ac.t > 40 && ac.builder && !W.nightFire) { ac.phase = 'build'; ac.t = 0; }
   else if (ac.type === 'night' && ac.phase === 'go' && ac.t > 40 && ac.fire) { ac.phase = 'sit'; ac.t = 0; ac.sitLen = rnd(30, 55); }
   switch (ac.type) {
@@ -2192,6 +2206,7 @@ function updateArcher(a, dt) {
     case 'forage': updateForage(a, ac, dt); break;
     case 'fish': updateFishing(a, ac, dt); break;
     case 'ranch': updateRanch(a, ac, dt); break;
+    case 'tend': updateTend(a, ac, dt); break;
     case 'attend': updateAttend(a, ac, dt); break;
     case 'portal': updatePortalAct(a, ac, dt); break;
     case 'kguard': updateKGuard(a, ac, dt); break;
@@ -2378,6 +2393,7 @@ function makeField() {                                  // the farmers break the
 }
 function updateFarm(a, ac, dt) {
   if (W.raid) { endAct(a); return; }
+  if (!ac.cd) { ac.cd = 1; a.farmCD = simTime + rnd(60, 150) * (a.mood || 1); }
   if (!ac.tile) { let f = farmTiles(); if (!f.length) { if (!makeField()) { endAct(a); return; } f = farmTiles(); } const t = pick(f); ac.tile = { x: t.x + rnd(.25, .75), y: t.y + rnd(.25, .75) }; ac.phase = 'go'; }
   if (ac.phase === 'go') { if (moveTo(a, ac.tile.x, ac.tile.y, .9, dt) || dist(a, ac.tile) < .35 || ac.t > 70) { ac.phase = 'work'; ac.t = 0; ac.dur = rnd(16, 24); } return; }
   if (ac.phase === 'work') {
@@ -3894,6 +3910,14 @@ function updateFishing(a, ac, dt) {                      // a hunter with a rod:
   ac.t2 += dt;
   if (moveTo(a, ac.to.x, ac.to.y, .85, dt) || dist(a, ac.to) < .4 || ac.t2 > 90) { const over = ac.store ? storeFood(5) : 5; a.meat += over; reward(a, 1); log(`Hunter ${a.name} brings the giant fish home: 5 food${ac.store ? ` for the storage (${W.food}/${FOOD_CAP})` : ''} (+1g).`); a.fishCD = simTime + 30; endAct(a); }
 }
+function updateTend(a, ac, dt) {                         // a farmer leans on the fence and feeds the stock
+  if (W.raid || !W.pens.length) { endAct(a); return; }
+  if (!ac.pen) { ac.pen = pick(W.pens); ac.spot = { x: ac.pen.x + rnd(.5, 2.5), y: ac.pen.y + 2.3 }; ac.dur = rnd(9, 16); ac.phase = 'go'; }
+  if (ac.phase === 'go') { if (moveTo(a, ac.spot.x, ac.spot.y, .85, dt) || dist(a, ac.spot) < .4 || ac.t > 70) { ac.phase = 'work'; ac.t = 0; if (Math.random() < .5) say(a, pick(['Eat up, little ones.', 'Fat and happy!', 'Here you go.']), 2.2); } return; }
+  a.moving = false; face(a, ac.pen.x + 1.5 - a.x, ac.pen.y + 1 - a.y, true);
+  for (const v of ac.pen.vis) if (Math.random() < .5 * dt) { v.tx = clamp(ac.spot.x + rnd(-.5, .5), ac.pen.x + .35, ac.pen.x + 2.65); v.ty = ac.pen.y + rnd(1.3, 1.7); v.t = 6; }   // the animals crowd over to be fed
+  if (ac.t > ac.dur) endAct(a);
+}
 function penSite() {                                     // open ground south of the road for a three-by-two pen
   const ok = (x, y) => x >= 1 && y >= 12 && x < GX - 1 && y < GY - 2 && !isWater(x + .5, y + .5) && moatD(x + .5, y + .5) > .8 && !BUILD.has('0,' + x + ',' + y) && !['farm', 'water', 'bridge'].includes(TERRAIN.get(x + ',' + y)) && lakeN(x + .5, y + .5) > 1.5
     && !W.pens.some(p => x >= p.x - 1 && x < p.x + 4 && y >= p.y - 1 && y < p.y + 3);
@@ -3961,8 +3985,48 @@ function drawPen3D(pn, put = bput) {                     // fence, ground and sh
 }
 function drawSacks() { for (const k of W.sacks) if (!k.carrier) drawFrame(sackFrame(k), k.x, k.y, 0); }
 function drawCarriedSack(e) { const k = e.sack; if (!k || e.hidden) return; drawFrame(sackFrame(k), e.x + .02, e.y + .02, e.z + 15); }
+let SPEC = null;
+function watchAssault(peek, sent, r, resHtml) {          // step into the rival kingdom and watch your own men storm it
+  saveGame(); saveBuild(); window.__cwLock = true; closePanels();   // your own kingdom is safe on disk and nothing is saved while you watch
+  try {
+    if (peek.build) applyPlan(peek.build); else { BUILD.clear(); TERRAIN.clear(); CLEARED.clear(); PLACED = { stash: null, throne: null, gallows: null }; }
+    newWorld({ v: 1, gold: r.win ? 0 : 50, men: (peek.men || []).slice(0, MAX_MEN), floors: peek.floors || {}, t: simTime, food: 0, king: peek.king || null, xp: 0 });
+    if (!peek.build) starterBarracks();
+    rebuild(); trollFromBridge(null); W.treasureCD = 9999;
+    W.animals = W.animals.filter(a => a.kind !== 'wolf'); W.packs = []; W.respawn = [];   // no wolves wander into the battle you came to watch
+    startRaid(Math.max(1, sent.length));
+    W.enemies.forEach((e, i) => { const m = sent[i]; if (!m) return; e.name = m.n; if (m.u && m.u !== 'archer') e.unit = m.u; e.health = r.win ? 100 : 55; });
+    for (const a of W.archers) a.health = r.win ? Math.min(a.health, 50) : 100;
+    logEl.innerHTML = ''; log(`⚔ Your men reach the walls of ${r.target}.`);
+    SPEC = { r, resHtml, until: simTime + 130, overAt: 0, t0: simTime, next: 0 };
+    speed = 2; document.body.classList.add('spec'); $('specT').textContent = `Watching your assault on ${r.target}`; $('specBar').hidden = false;
+    setZoomLevel(2); camC = null; selected = W.raid && W.raid.chief || W.enemies[0] || null; buildCards(); updateHUD();
+  } catch (e) { console.error(e); SPEC = { r, resHtml, until: 0, overAt: 0 }; endAssault(); }
+}
+function specTick() {
+  const R = W.raid;
+  if ((!R || R.over) && !SPEC.overAt) SPEC.overAt = simTime;
+  if (R && !R.over && simTime > SPEC.next) {             // the battle was decided when the men marched: the fight you watch ends the same way
+    const S = stashPos(), near = W.enemies.some(e => !e.gone && dist(e, S) < 6);
+    if (near || simTime > SPEC.t0 + 40) {
+      SPEC.next = simTime + 2.5;
+      if (SPEC.r.win) { const d = W.archers.filter(a => !isDown(a)).sort((p, q) => dist(p, S) - dist(q, S))[0]; if (d) knockDown(d); }
+      else { const e = W.enemies.filter(e => !e.gone && !isDown(e) && !(e.act && ['bound', 'escorted'].includes(e.act.type)))[0], by = e && W.archers.filter(a => !isDown(a)).sort((p, q) => dist(p, e) - dist(q, e))[0]; if (e) enemyDown(e, by); for (const a of W.archers) a.health = Math.max(a.health, 80); }
+    }
+  }
+  if (selected && (selected.gone || selected.dead || !W.enemies.includes(selected))) selected = W.enemies.find(e => !e.gone) || W.archers[0] || null;
+  if (SPEC.overAt && !SPEC.r.win) { const esc = W.archers.find(a => a.act && a.act.type === 'escort'); if (esc) selected = esc; if (W.prisoners.length && !SPEC.lockAt) SPEC.lockAt = simTime; }   // follow the captives to the cells
+  if (simTime > SPEC.until + 60 || (SPEC.overAt && (SPEC.r.win ? simTime > SPEC.overAt + 10 : simTime > SPEC.overAt + 75 || (SPEC.lockAt && simTime > SPEC.lockAt + 10)))) endAssault();
+}
+function endAssault() {                                  // back home: your own kingdom exactly as you left it, with the spoils or the losses already counted
+  const sp = SPEC; if (!sp) return; SPEC = null; speed = 1; document.body.classList.remove('spec'); $('specBar').hidden = true;
+  window.__cwLock = false;
+  loadBuild(); const sv = loadGame(); if (sv) newWorld(sv); else newGame();
+  rebuild(); trollFromBridge(null); buildCards(); selected = null; setZoomLevel(0); updateHUD();
+  info(sp.r.win ? 'Victory!' : 'Defeat', sp.resHtml);
+}
 function updateSacks(dt) {
-  updateTreasure(dt); updateCrit(dt);
+  updateTreasure(dt); updateCrit(dt); if (SPEC) specTick();
   for (const k of W.sacks) {
     const c = k.carrier;
     if (c) { k.x = c.x; k.y = c.y; if (isDown(c) || (c.act && c.act.type === 'captive') || (!c.enemy && !W.archers.includes(c))) dropSack(c, isDown(c) ? 'as he falls' : ''); }
@@ -4856,6 +4920,7 @@ function actText(a) {
     case 'stock': return 'Storing meat in the food storage';
     case 'getspear': return 'Fetching his spear';
     case 'lurk': return ac.phase === 'go' ? 'Slipping off into the woods' : ac.fire ? 'Sitting alone by his own fire' : 'Smoking alone in the woods';
+    case 'tend': return ac.phase === 'go' ? 'Walking to the pens' : 'Feeding the animals';
     case 'forage': return ({ go: 'Stalking game', aim: 'Drawing his bow', fetch: 'Fetching the kill', carry: 'Carrying the kill home' })[ac.phase];
     case 'fish': return ({ go: 'Walking to the lake', cast: 'Fishing', carry: 'Carrying a giant fish home' })[ac.phase];
     case 'ranch': return ({ go: ac.job === 'take' ? 'Walking to the pen' : 'Chasing wild stock', lead: 'Leading it to a new pen', carry: 'Carrying meat to the storage' })[ac.phase];
@@ -5599,13 +5664,15 @@ async function invadeGo(btn) {
   try {
     geo = await getPos(); saveGame(); await cloudUpload(true);
     const r = await rpc('cw_invade', { p_target: pickFor.id, p_lat: geo.lat, p_lng: geo.lng, p_men: names.map(n => ({ n })) });
-    const gone = new Set(r.win ? r.dead : r.captured);
+    const gone = new Set(r.win ? r.dead : r.captured), sent = names.map(n => { const m = W.archers.find(x => x.name === n); return { n, u: m && m.unit || null }; });
     applyRoster(o => { o.men = o.men.filter(m => !gone.has(m.n)); for (const m of r.rescued || []) o.men.push({ n: uniqueName(m.n, o.men), u: m.u || null }); if (r.win) { o.gold = (o.gold | 0) + r.gold; o.food = (+o.food || 0) + r.food; } });
     if (r.win) addXP(100);
     saveGame(); cloudUpload(true);
-    info(r.win ? 'Victory!' : 'Defeat', `<div class="shopx"><p>${r.win
+    const resHtml = `<div class="shopx"><p>${r.win
       ? `Your men stormed <b>${esc(r.target)}</b> (your strength ${r.atk} against ${r.def}). You carried off <b>${r.gold}g</b> and <b>${r.food}</b> food.${r.dead.length ? ` Fallen in the assault: ${esc(r.dead.join(', '))}.` : ' Every man came home.'}${(r.rescued || []).length ? ` Freed from their dungeon: ${esc(r.rescued.map(m => m.n).join(', '))}.` : ''}`
-      : `The walls of <b>${esc(r.target)}</b> held (your strength ${r.atk} against ${r.def}). Captured and thrown in their dungeon: ${esc(r.captured.join(', '))}. Invade again and win within 3 days to rescue them, before they are hanged or turned.`}</p><div class="rw"><button class="big pri" data-wm="open">World map</button></div></div>`);
+      : `The walls of <b>${esc(r.target)}</b> held (your strength ${r.atk} against ${r.def}). Captured and thrown in their dungeon: ${esc(r.captured.join(', '))}. Invade again and win within 3 days to rescue them, before they are hanged or turned.`}</p><div class="rw"><button class="big pri" data-wm="open">World map</button></div></div>`;
+    let peek = null; try { peek = await rpc('cw_peek', { p_target: pickFor.id }); } catch (e) {}
+    if (peek && peek.men) watchAssault(peek, sent, r, resHtml); else info(r.win ? 'Victory!' : 'Defeat', resHtml);
   } catch (e) { btn.disabled = false; msg.textContent = e.message; }
 }
 async function worldAct(act, arg, btn) {
@@ -5685,6 +5752,7 @@ $('infoB').addEventListener('change', e => {
   pickCount();
 });
 $('mWorld').addEventListener('click', worldMap);
+$('specSkip').addEventListener('click', endAssault);
 $('worldBtn').addEventListener('click', worldMap);
 $('myBadge').addEventListener('click', worldMap);
 $('mPris').addEventListener('click', prisonersPanel);
