@@ -1029,13 +1029,14 @@ function rebuild() {
     for (const [k, t] of TERRAIN) { const [x, y] = k.split(',').map(Number); if (t !== 'tree' && t !== 'bush' && t !== 'water') landTile(x, y, t, bput); }
     for (const [k, t] of TERRAIN) { const [x, y] = k.split(',').map(Number); if (t === 'tree' || t === 'bush') landTile(x, y, t, bput); }
     for (const k of BUILD.keys()) if (k.startsWith('0,')) CLEARED.add(k.slice(2));                        // anything built on the ground clears the trees and bushes under it, for good
-    for (const [k, t] of TERRAIN) if (t !== 'tree' && t !== 'bush') CLEARED.add(k);                        // so do fields, lakes, bridges and laid grass
+    for (const [k, t] of TERRAIN) if (t !== 'tree' && t !== 'bush') CLEARED.add(k);
+    if (W && W.pens) for (const pn of W.pens) for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) CLEARED.add((pn.x + i) + ',' + (pn.y + j));                        // so do fields, lakes, bridges and laid grass
     for (const t of BASE_TREES) if (liveTree(t)) drawTreeAt(t.x, t.y, 'pine', bput);
     for (const t of BASE_BUSHES) if (liveTree(t)) drawTreeAt(t.x, t.y, 'bush', bput);
     const maxL = editMode ? editLevel : viewLevel;
     for (const b of list) if (b.L >= 0 && b.L <= maxL) drawBlock(b.L, b.x, b.y, b.t, false);
     for (const b of list) if (b.L === -1 && b.t === 'stairs') { const top = BUILD.get(`0,${b.x},${b.y}`) === 'floor' ? 3 : 0; box(b.x + .05, b.y + .05, b.x + .95, b.y + .95, top, top + 1, hatchTex); }
-    if (W) { W.stashAt = null; const S = stashPos(); drawStash3D(S.x, S.y, S.z, W.stash.gold > 0); { const T = thronePos(); drawThrone3D(T.x, T.y, T.z); } if (PLACED.gallows) drawGallows3D(PLACED.gallows.x + .5, PLACED.gallows.y + .5, 0, hangCount()); STASH_SIG = stashSig(); }   // the throne always stands in the castle, waiting for a king
+    if (W) { W.stashAt = null; const S = stashPos(); drawStash3D(S.x, S.y, S.z, W.stash.gold > 0); { const T = thronePos(); drawThrone3D(T.x, T.y, T.z); } if (PLACED.gallows) drawGallows3D(PLACED.gallows.x + .5, PLACED.gallows.y + .5, 0, hangCount()); for (const pn of W.pens || []) drawPen3D(pn); STASH_SIG = stashSig(); }   // the throne always stands in the castle, waiting for a king
   }
   BLOCKED = new Set(list.filter(b => b.L === 0 && SOLID.includes(b.t)).map(b => b.x + ',' + b.y));
   const userTrees = [...TERRAIN].filter(([, t]) => t === 'tree').map(([k]) => { const [x, y] = k.split(',').map(Number); return { x: x + .5, y: y + .5, r: .42, k: 'pine', user: true }; });
@@ -1124,7 +1125,7 @@ function newGame() {
   for (const a of W.archers) if (!walkable(a.x, a.y)) Object.assign(a, spotNear(a, 2));
   saveGame();
 }
-function saveGame() { if (!W || window.__cwLock) return; try { localStorage.setItem(GAME_KEY, JSON.stringify({ v: 1, gold: W.stash.gold, men: W.archers.map(a => ({ n: a.name, u: a.unit || null })), floors: W.floors, t: simTime, food: W.food, king: W.king ? W.king.name : null, tr: W.treasureCD, xp: W.xp | 0, hang: W.hanged || [] })); } catch (e) {} }
+function saveGame() { if (!W || window.__cwLock) return; try { localStorage.setItem(GAME_KEY, JSON.stringify({ v: 1, gold: W.stash.gold, men: W.archers.map(a => ({ n: a.name, u: a.unit || null })), floors: W.floors, t: simTime, food: W.food, king: W.king ? W.king.name : null, tr: W.treasureCD, xp: W.xp | 0, hang: W.hanged || [], pens: (W.pens || []).map(p => ({ t: p.type, x: p.x, y: p.y, n: p.n, d: p.d | 0 })) })); } catch (e) {} }
 function loadGame() { try { const o = JSON.parse(localStorage.getItem(GAME_KEY) || 'null'); return o && o.v === 1 && Array.isArray(o.men) ? o : null; } catch (e) { return null; } }
 let W, simTime = 0, selected = null, hovered = null, aidN = 0;
 function newArcher(name, x, y, energy, hunger, thirst, social, meat) {
@@ -1761,6 +1762,7 @@ function newWorld(save) {
   for (const a of W.archers) W.seen[a.id] = { x: a.x, y: a.y, t: 0 };
   if (save && save.tr > 0) W.treasureCD = save.tr;
   W.xp = save ? (save.xp != null ? save.xp | 0 : Math.floor((save.t || 0) / CYCLE) * 20 + (save.men ? save.men.length * 10 : 0)) : 0;   // old saves get credit for the days and men they already have
+  W.crit = []; W.schools = []; W.pens = save && Array.isArray(save.pens) ? save.pens.filter(p => p && PEN[p.t]).map(p => ({ type: p.t, x: p.x | 0, y: p.y | 0, n: (p.n && p.n.length ? p.n : [{ age: 2, m: 6 }]).map(q => ({ age: q.age | 0, m: q.m | 0 || 6 })), d: p.d | 0, vis: [] })) : []; stockWild();
   W.hanged = save && Array.isArray(save.hang) ? save.hang.filter(h => h && h.until > (save.t || 0)) : [];
   if (save && save.king) { const K = W.archers.find(a => a.name === save.king); if (K) { W.king = K; K.king = true; K.unit = 'sword'; W.age = 300; } }   // the crowned king keeps his crown
   simTime = save && save.t ? Math.floor(save.t / CYCLE) * CYCLE : 0; selected = null; logEl.innerHTML = '';
@@ -1838,8 +1840,10 @@ function decide(a) {
   if (!a.king && canHunt(a) && !W.raid && rooms('storage').length && W.food < 12 && a.energy > 45 && a.huntCD <= 0 && W.archers.filter(b => b.act && b.act.type === 'hunt').length < 2) o.push(['hunt', .5 + (12 - W.food) / 24]);   // hunt to fill the stores
   if (!a.king && !W.raid) {                              // what each special recruit does with his day
     if (a.unit === 'hunter' && a.energy > 35 && a.huntCD <= 0 && a.meat === 0) o.push(['hunt', 2.2]);
+    if (a.unit === 'hunter' && a.energy > 35 && a.meat === 0 && W.crit) { if (simTime > (a.forageCD || 0) && forageTarget(a)) o.push(['forage', 1.9 + Math.random() * .6]); if (simTime > (a.fishCD || 0) && W.schools.some(k => k.n > 0)) o.push(['fish', 1.9 + Math.random() * .6]); }
     if (a.unit === 'assassin') o.push(['lurk', 1.6]);
     if (a.unit === 'farmer') o.push(['farm', 1.7]);
+    if (a.unit === 'farmer' && W.pens && simTime > (a.ranchCD || 0) && ranchJob(a)) o.push(['ranch', 2]);
     if (a.unit === 'wizard') o.push(W.king && Math.random() < .85 ? ['attend', 1.5] : ['lurk', 1.2]);
     if (a.unit === 'mage' && W.king) o.push(['attend', .9]);
   }
@@ -2127,7 +2131,7 @@ function updateArcher(a, dt) {
   const ac = a.act; if (!ac) return;
   ac.t += dt;
   if (['camp', 'join'].includes(ac.type) && ['linger', 'wait', 'sleep'].includes(ac.phase) && a.thirst > 85 && !a.waterskin) { endAct(a); return; }
-  if (ac.phase === 'go' && ac.t > 45 && !['night', 'aid', 'march', 'escort', 'guard', 'bind', 'tax', 'throne', 'dine', 'kcook', 'settable', 'fetch', 'stock', 'getspear', 'kstroll', 'korder', 'ksleep', 'kguard', 'kcr', 'lurk', 'farm', 'attend', 'portal'].includes(ac.type)) { endAct(a); return; }   // long walks with their own time limits are exempt
+  if (ac.phase === 'go' && ac.t > 45 && !['night', 'aid', 'march', 'escort', 'guard', 'bind', 'tax', 'throne', 'dine', 'kcook', 'settable', 'fetch', 'stock', 'getspear', 'kstroll', 'korder', 'ksleep', 'kguard', 'kcr', 'lurk', 'farm', 'attend', 'portal', 'forage', 'fish', 'ranch'].includes(ac.type)) { endAct(a); return; }   // long walks with their own time limits are exempt
   if (ac.type === 'night' && ac.phase === 'go' && ac.t > 40 && ac.builder && !W.nightFire) { ac.phase = 'build'; ac.t = 0; }
   else if (ac.type === 'night' && ac.phase === 'go' && ac.t > 40 && ac.fire) { ac.phase = 'sit'; ac.t = 0; ac.sitLen = rnd(30, 55); }
   switch (ac.type) {
@@ -2185,6 +2189,9 @@ function updateArcher(a, dt) {
     case 'kcr': updateKCR(a, ac, dt); break;
     case 'lurk': updateLurk(a, ac, dt); break;
     case 'farm': updateFarm(a, ac, dt); break;
+    case 'forage': updateForage(a, ac, dt); break;
+    case 'fish': updateFishing(a, ac, dt); break;
+    case 'ranch': updateRanch(a, ac, dt); break;
     case 'attend': updateAttend(a, ac, dt); break;
     case 'portal': updatePortalAct(a, ac, dt); break;
     case 'kguard': updateKGuard(a, ac, dt); break;
@@ -3716,10 +3723,231 @@ function updateTreasure(dt) {
   if (W.raid || nightTime() || W.sacks.some(k => k.treasure)) { W.treasureCD = 20; return; }
   W.treasureCD = rnd(.85, 1.15) * 3 * CYCLE; spawnTreasure();
 }
+
+// ================= ducks, fish, wild cows and chickens; the farmers' pens =================
+const CPAL = { w: [245, 245, 238], y: [246, 204, 70], o: [232, 136, 44], g: [38, 112, 64], b: [128, 92, 56], d: [70, 50, 34], k: [34, 34, 40], p: [244, 168, 180], P: [214, 118, 138], r: [206, 52, 44], s: [150, 164, 186], f: [84, 120, 176], F: [44, 72, 124], e: [16, 16, 20], n: [176, 120, 74], t: [226, 226, 232] };
+const CSPR = {
+  duck: ['...gg.', '...geo', 'bbbww.', '.bbb..'], duckling: ['.yy', 'yyo'],
+  cow: ['........ww.', '.......wkew', 'kkwwwkkwwwp', 'wkwwwkkwww.', 'wwwkkwwwww.', 'wwwkwwwwkw.', 'w.w.....w.w', 'k.k.....k.k'], calf: ['.....ww.', 'kwwkwwep', 'wwkkwww.', 'w.w..w.w'],
+  chicken: ['...r.', '..wwo', 'wwwe.', '.www.', '..y..'], chick: ['.y.', 'yyo'],
+  pig: ['.pppp..p', 'ppppppep', 'pppppppP', 'p.p..p..'], piglet: ['ppp.p', 'pppeP', 'p..p.'],
+  eagle: ['.nn...', 'nnnnwo', '.nnn..'], bigfish: ['...sss....', 'F.ssssss.f', 'FFsssssesf', 'F.ssssss.f', '...sss....'] };
+const CMEAT = { duck: 2, eagle: 2, cow: 10, chicken: 2, pig: 6 };
+const PEN = { pig: { from: 'boar', young: 'piglet', mat: () => 5, food: 6, name: 'pig pen' }, cow: { from: 'cow', young: 'calf', mat: () => 8, food: 10, name: 'cow barn' }, chicken: { from: 'chicken', young: 'chick', mat: () => Math.round(rnd(7, 14)), food: 2, name: 'free-range chicken pen' } };
+function lakePoint(L, k = .55) { const an = rnd(0, 6.283), r = Math.sqrt(Math.random()) * k; return { x: L[0] + Math.cos(an) * L[2] * r, y: L[1] + Math.sin(an) * L[3] * r }; }
+function newCrit(kind, x, y) { return { kind, x, y, fx: 1, t: rnd(0, 5), tx: x, ty: y, dead: false, carried: null, speed: kind === 'cow' ? .25 : kind === 'chicken' ? .45 : .4 }; }
+function stockWild() {                                   // keep the wild stocked: two duck families, a few cows and chickens, a school of fish in each lake
+  const C = W.crit, n = k => C.filter(c => c.kind === k && !c.dead).length;
+  for (let i = n('duck'); i < 2; i++) {
+    const p = lakePoint(LAKES[i % LAKES.length]), m = newCrit('duck', p.x, p.y); C.push(m);
+    for (let j = 0; j < 3; j++) { const d = newCrit('duckling', p.x - .3 * (j + 1), p.y + .1); d.mom = m; d.lag = .35 * (j + 1); C.push(d); }
+  }
+  for (let i = n('cow'); i < 3; i++) { const p = spotNear({ x: 7, y: 15.5 }, 2.4); C.push(newCrit('cow', p.x, p.y)); }
+  for (let i = n('chicken'); i < 3; i++) { const p = spotNear({ x: HX + 2, y: 14.5 }, 2.2); C.push(newCrit('chicken', p.x, p.y)); }
+  if (!W.schools.length) LAKES.forEach((L, i) => W.schools.push({ L, x: L[0], y: L[1], tx: L[0], ty: L[1], max: 3 + Math.floor(Math.random() * 6), n: 0, ph: i * 2 }));
+  for (const sc of W.schools) sc.n = Math.min(sc.max, sc.n ? sc.n + 1 : sc.max);
+}
+function updateCrit(dt) {
+  if (!W.crit) return;
+  for (const c of W.crit) {
+    if (c.dead || c.carried) continue;
+    c.t -= dt; if (c.scare > 0) c.scare -= dt;
+    if (c.kind === 'duckling' && c.mom && !c.mom.dead && W.crit.includes(c.mom)) {
+      const m = c.mom, gx = m.x - m.fx * c.lag * .9, gy = m.y + c.lag * .25, d = Math.hypot(gx - c.x, gy - c.y);
+      if (d > .08) { const v = Math.min(d, (m.scare > 0 ? 1.5 : .55) * dt); c.x += (gx - c.x) / d * v; c.y += (gy - c.y) / d * v; c.fx = gx > c.x ? 1 : -1; }
+      continue;
+    }
+    if (c.t <= 0 || Math.hypot(c.tx - c.x, c.ty - c.y) < .1) {
+      c.t = rnd(4, 10);
+      if (c.kind === 'duck' || c.kind === 'duckling') {  // lake, river and moat are all theirs
+        const r = Math.random();
+        if (r < .6) { const q = lakePoint(lakeOf(c)); c.tx = q.x; c.ty = q.y; }
+        else if (r < .85) { const x = rnd(BEND + 1, GX - 3); c.tx = x; c.ty = moatC(x); c.t = 40; }
+        else { const q = lakePoint(pick(LAKES)); c.tx = q.x; c.ty = q.y; c.t = 60; }
+      } else { const q = spotNear(c, c.kind === 'cow' ? 1.6 : 1.2); if (!isWater(q.x, q.y)) { c.tx = q.x; c.ty = q.y; } if (Math.random() < .5) c.t = rnd(3, 8), c.tx = c.x, c.ty = c.y; }
+    }
+    const d = Math.hypot(c.tx - c.x, c.ty - c.y);
+    if (d > .05) { const v = Math.min(d, c.speed * (c.scare > 0 ? 3 : 1) * dt); c.x += (c.tx - c.x) / d * v; c.y += (c.ty - c.y) / d * v; if (Math.abs(c.tx - c.x) > .05) c.fx = c.tx > c.x ? 1 : -1; c.walk = (c.walk || 0) + dt; }
+  }
+  for (const sc of W.schools) {
+    if (Math.hypot(sc.tx - sc.x, sc.ty - sc.y) < .15) { const q = lakePoint(sc.L, .5); sc.tx = q.x; sc.ty = q.y; }
+    const d = Math.hypot(sc.tx - sc.x, sc.ty - sc.y) || 1; sc.x += (sc.tx - sc.x) / d * .12 * dt; sc.y += (sc.ty - sc.y) / d * .12 * dt;
+  }
+  for (const pn of W.pens) {
+    while (pn.vis.length < pn.n.length) pn.vis.push({ x: pn.x + rnd(.4, 2.6), y: pn.y + rnd(.4, 1.6), tx: pn.x + 1.5, ty: pn.y + 1, fx: 1, t: 0 });
+    pn.vis.length = pn.n.length;
+    for (const v of pn.vis) {
+      if ((v.t -= dt) <= 0) { v.t = rnd(2, 7); if (Math.random() < .6) { v.tx = pn.x + rnd(.35, 2.65); v.ty = pn.y + rnd(.4, 1.6); } }
+      const d = Math.hypot(v.tx - v.x, v.ty - v.y); if (d > .05) { const st = Math.min(d, .22 * dt); v.x += (v.tx - v.x) / d * st; v.y += (v.ty - v.y) / d * st; v.fx = v.tx > v.x ? 1 : -1; }
+    }
+  }
+}
+function critDay() {                                     // a new day: the wild is restocked, and the penned animals grow and multiply
+  if (!W.crit) return; W.crit = W.crit.filter(c => !c.dead || c.carried); stockWild();
+  for (const pn of W.pens) {
+    for (const a of pn.n) a.age++; pn.d = (pn.d || 0) + 1;
+    if (pn.n.length && pn.n.length < 6 && pn.d % 2 === 0) { pn.n.push({ age: 0, m: PEN[pn.type].mat() }); log(`A new ${PEN[pn.type].young} is born in the ${PEN[pn.type].name} (${pn.n.length} now).`); }
+  }
+}
+function drawSpr(key, x, y, z, flip, bias = 0, sink = 0) {
+  const f = frame('c_' + key, CSPR[key], flip, CPAL), [cx, cy] = scr(x, y, z), b = x + y + z / 16 + .03 + bias;
+  for (const [dx, up, r, g, bl] of f.pts) if (up >= sink) plot(cx + dx, cy - up + sink, r, g, bl, b + up / 16);
+}
+function drawCrit() {
+  if (!W.crit) return;
+  for (const sc of W.schools) for (let i = 0; i < sc.n; i++) {     // the school: dark backs gliding under the surface
+    const an = simTime * .5 + sc.ph + i * 6.283 / sc.n, x = sc.x + Math.cos(an) * (.45 + .12 * (i % 3)), y = sc.y + Math.sin(an * 1.1) * (.3 + .08 * (i % 2));
+    if (!isWater(x, y)) continue; const [cx, cy] = scr(x, y), dx = Math.sin(an) > 0 ? -1 : 1;
+    for (let k = -1; k <= 2; k++) plot(cx + k * dx, cy, 22, 52, 112, x + y + .02); plot(cx + 3 * dx, cy - 1, 22, 52, 112, x + y + .02); plot(cx + 3 * dx, cy + 1, 22, 52, 112, x + y + .02);
+    if (Math.floor(simTime * 2 + i) % 9 === 0) plot(cx - dx, cy - 1, 200, 226, 250, x + y + .02);
+  }
+  for (const c of W.crit) {
+    if (c.carried) { drawSpr(c.kind, c.carried.x, c.carried.y, 17, c.carried.fx < 0, .3); continue; }
+    const wet = isWater(c.x, c.y), bob = wet ? Math.round(Math.sin(simTime * 3 + c.x * 5) * .5) : 0;
+    if (c.dead) { drawSpr(c.kind, c.x, c.y, 0, c.fx < 0, 0, c.kind === 'cow' ? 2 : 1); continue; }
+    drawSpr(c.kind, c.x, c.y, bob, c.fx < 0, 0, wet ? 1 : 0);
+    if (wet && Math.floor(simTime * 4) % 3 === 0) { const [cx, cy] = scr(c.x, c.y); plot(cx - c.fx * 3, cy, 214, 234, 252, c.x + c.y); plot(cx - c.fx * 5, cy, 190, 218, 246, c.x + c.y); }
+  }
+  for (const pn of W.pens) pn.vis.forEach((v, i) => { const a = pn.n[i]; if (a) drawSpr(a.age < 2 ? PEN[pn.type].young : pn.type, v.x, v.y, 0, v.fx < 0); });
+  for (const a of W.archers) {
+    const ac = a.act; if (!ac || a.hidden) continue;
+    if (ac.type === 'fish' && ac.phase === 'cast' && ac.wat) {            // the rod, the line and a bobbing float
+      const [hx, hy] = scr(a.x, a.y, 9), [wx, wy] = scr(ac.wat.x, ac.wat.y), d = a.x + a.y + 2, tipx = hx + Math.round((wx - hx) * .45), tipy = hy - 12;
+      for (let i = 0; i <= 14; i++) plot(Math.round(hx + (tipx - hx) * i / 14), Math.round(hy + (tipy - hy) * i / 14), 120, 86, 50, d);
+      for (let i = 0; i <= 16; i++) plot(Math.round(tipx + (wx - tipx) * i / 16), Math.round(tipy + (wy - tipy) * (i / 16) ** 2), 226, 232, 240, d);
+      const bb = Math.floor(simTime * 2) % 2; plot(wx, wy - bb, 220, 50, 44, d); plot(wx, wy - 1 - bb, 245, 245, 245, d);
+    }
+    if (ac.type === 'fish' && ac.phase === 'carry') drawSpr('bigfish', a.x, a.y, 18, a.fx < 0, .3);
+    if (ac.type === 'ranch' && ac.phase === 'lead') drawSpr(ac.kind, a.x - a.fx * .45, a.y + .12, 0, a.fx < 0);
+    if (ac.type === 'ranch' && ac.phase === 'carry') drawSpr(ac.kind, a.x, a.y, 17, a.fx < 0, .3);
+  }
+}
+function storeDest(a) { const st = W.food < FOOD_CAP && nearestRoom('storage', a); return st ? { p: roomSpot(st), store: true, name: 'the food storage' } : { ...rescueDest(a), store: false }; }
+function forageTarget(a) {
+  const busy = new Set(W.archers.filter(b => b !== a && b.act && b.act.type === 'forage' && b.act.tg).map(b => b.act.tg));
+  const c = W.crit.filter(c => (c.kind === 'duck' || c.kind === 'cow') && !c.carried && !busy.has(c)).sort((p, q) => dist(a, p) - dist(a, q));
+  const eg = Math.random() < .3 ? W.animals.find(e => e.kind === 'eagle' && !e.dead && dist(a, e) < 14 && !busy.has(e)) : null;
+  return eg || c[0] || null;
+}
+function updateForage(a, ac, dt) {                       // a hunter after ducks, wild cattle or an eagle
+  if (W.raid) { endAct(a); return; }
+  if (!ac.tg) { ac.tg = forageTarget(a); if (!ac.tg) { a.forageCD = simTime + 40; endAct(a); return; } ac.t2 = 0; ac.shots = 0; log(`Hunter ${a.name} goes after ${ac.tg.kind === 'eagle' ? 'an eagle' : ac.tg.kind === 'cow' ? 'a wild cow' : 'a duck'}.`); }
+  const tg = ac.tg, eagle = tg.type === 'animal';
+  if (ac.phase === 'go') {
+    if (ac.t > 90 || (eagle ? !W.animals.includes(tg) : !W.crit.includes(tg))) { a.forageCD = simTime + 30; endAct(a); return; }
+    if (tg.dead) { ac.phase = 'fetch'; ac.t2 = 0; return; }
+    const d = dist(a, tg);
+    if (d < 3.2 * RK(a) || (ac.t > 25 && d < 7)) { ac.phase = 'aim'; ac.t2 = 0; a.moving = false; face(a, tg.x - a.x, tg.y - a.y, true); return; }
+    moveTo(a, tg.x, tg.y, .85, dt);
+  } else if (ac.phase === 'aim') {
+    ac.t2 += dt; a.moving = false; face(a, tg.x - a.x, tg.y - a.y, true);
+    if (ac.t2 > 1.1) {
+      ac.shots++;
+      if (Math.random() < (eagle ? .45 : .62)) {
+        if (eagle) { W.animals.splice(W.animals.indexOf(tg), 1); W.respawn.push({ kind: 'eagle', t: rnd(200, 300) }); const c = newCrit('eagle', tg.x, tg.y); c.dead = true; W.crit.push(c); ac.tg = c; log(`Hunter ${a.name}'s arrow brings an eagle down out of the sky.`); }
+        else { tg.dead = true; if (isWater(tg.x, tg.y)) { const sh = nearestShore(tg); tg.x = sh.x; tg.y = sh.y; } log(`Hunter ${a.name} brings down a ${tg.kind === 'cow' ? 'wild cow' : tg.kind}.`); }
+        ac.phase = 'fetch'; ac.t2 = 0;
+      } else { say(a, 'Missed!', 1.4); if (!eagle) { tg.scare = 6; tg.t = 0; } if (ac.shots >= 4) { a.forageCD = simTime + 25; endAct(a); } else { ac.phase = 'go'; ac.t = Math.min(ac.t, 20); } }
+    }
+  } else if (ac.phase === 'fetch') {
+    ac.t2 += dt; const c = ac.tg;
+    if (dist(a, c) < .6 || ac.t2 > 25) { c.carried = a; const d = storeDest(a); ac.to = d.p; ac.store = d.store; ac.phase = 'carry'; ac.t2 = 0; say(a, c.kind === 'cow' ? 'Heavy one!' : 'Supper is served!', 2, true); }
+    else moveTo(a, c.x, c.y, .95, dt);
+  } else if (ac.phase === 'carry') {
+    ac.t2 += dt; const c = ac.tg;
+    if (moveTo(a, ac.to.x, ac.to.y, c.kind === 'cow' ? .7 : .9, dt) || dist(a, ac.to) < .4 || ac.t2 > 90) {
+      const meat = CMEAT[c.kind] || 2, over = ac.store ? storeFood(meat) : meat; a.meat += over; reward(a, 1);
+      log(`Hunter ${a.name} brings in ${c.kind === 'cow' ? 'a wild cow' : c.kind === 'eagle' ? 'an eagle' : 'a duck'}: ${meat} food${ac.store ? ` for the storage (${W.food}/${FOOD_CAP})` : ''} (+1g).`);
+      W.crit.splice(W.crit.indexOf(c), 1); endAct(a);
+    }
+  }
+}
+function updateFishing(a, ac, dt) {                      // a hunter with a rod: wait by the school, land a giant, carry it home held high
+  if (W.raid) { endAct(a); return; }
+  if (!ac.spot) {
+    const sc = W.schools.filter(k => k.n > 0).sort((p, q) => dist(a, p) - dist(a, q))[0]; if (!sc) { a.fishCD = simTime + 60; endAct(a); return; }
+    const sh = nearestShore(sc, true); ac.school = sc; ac.spot = { x: sh.x, y: sh.y }; ac.wat = { x: sh.wx + (sc.x - sh.wx) * .25, y: sh.wy + (sc.y - sh.wy) * .25 }; ac.phase = 'go';
+  }
+  if (ac.phase === 'go') { if (moveTo(a, ac.spot.x, ac.spot.y, .9, dt) || dist(a, ac.spot) < .4 || ac.t > 80) { ac.phase = 'cast'; ac.t2 = 0; ac.dur = rnd(9, 18); log(`Hunter ${a.name} casts his line where the fish are schooling.`); } return; }
+  if (ac.phase === 'cast') {
+    ac.t2 += dt; a.moving = false; face(a, ac.wat.x - a.x, ac.wat.y - a.y, true);
+    if (ac.t2 > ac.dur) {
+      if (Math.random() < .75 && ac.school.n > 0) { ac.school.n--; const d = storeDest(a); ac.to = d.p; ac.store = d.store; ac.phase = 'carry'; ac.t2 = 0; say(a, 'A giant!', 2.2, true); log(`Hunter ${a.name} hauls a giant fish out of the lake and holds it high.`); }
+      else { say(a, 'It got away…', 1.8); a.fishCD = simTime + 20; endAct(a); }
+    }
+    return;
+  }
+  ac.t2 += dt;
+  if (moveTo(a, ac.to.x, ac.to.y, .85, dt) || dist(a, ac.to) < .4 || ac.t2 > 90) { const over = ac.store ? storeFood(5) : 5; a.meat += over; reward(a, 1); log(`Hunter ${a.name} brings the giant fish home: 5 food${ac.store ? ` for the storage (${W.food}/${FOOD_CAP})` : ''} (+1g).`); a.fishCD = simTime + 30; endAct(a); }
+}
+function penSite() {                                     // open ground south of the road for a three-by-two pen
+  const ok = (x, y) => x >= 1 && y >= 12 && x < GX - 1 && y < GY - 2 && !isWater(x + .5, y + .5) && moatD(x + .5, y + .5) > .8 && !BUILD.has('0,' + x + ',' + y) && !['farm', 'water', 'bridge'].includes(TERRAIN.get(x + ',' + y)) && lakeN(x + .5, y + .5) > 1.5
+    && !W.pens.some(p => x >= p.x - 1 && x < p.x + 4 && y >= p.y - 1 && y < p.y + 3);
+  const c = [];
+  for (let y = 12; y < GY - 4; y++) for (let x = 2; x < GX - 5; x++) { let good = true; for (let j = 0; j < 2 && good; j++) for (let i = 0; i < 3; i++) if (!ok(x + i, y + j)) { good = false; break; } if (good) c.push({ x, y, d: Math.hypot(x - HX - 5, y - 14) }); }
+  return c.sort((p, q) => p.d - q.d)[0] || null;
+}
+function ranchJob(a) {
+  const mine = t => W.archers.some(b => b !== a && b.act && b.act.type === 'ranch' && b.act.kind === t);
+  if (W.food < FOOD_CAP && rooms('storage').length) for (const pn of W.pens) { const i = pn.n.findIndex(x => x.age >= x.m); if (i >= 0 && pn.n.length > 1 && !mine(pn.type)) return { job: 'take', pen: pn, kind: pn.type }; }
+  for (const t in PEN) {
+    if (W.pens.some(p => p.type === t) || mine(t)) continue;
+    const tg = t === 'pig' ? W.animals.find(e => e.kind === 'boar' && !e.dead && !e.carried) : W.crit.find(c => c.kind === t && !c.dead && !c.carried);
+    if (tg) return { job: 'catch', kind: t, tg };
+  }
+  return null;
+}
+function updateRanch(a, ac, dt) {                        // farmers catch wild stock, fence a pen for it, and bring the grown animals to the storage
+  if (W.raid) { endAct(a); return; }
+  if (!ac.job) { const j = ranchJob(a); if (!j) { a.ranchCD = simTime + 60; endAct(a); return; } Object.assign(ac, j); ac.phase = 'go'; ac.t2 = 0; if (j.job === 'catch') log(`Farmer ${a.name} sets out to catch a wild ${PEN[j.kind].from}.`); }
+  const P = PEN[ac.kind];
+  if (ac.job === 'catch') {
+    if (ac.phase === 'go') {
+      const tg = ac.tg, gone = ac.kind === 'pig' ? !W.animals.includes(tg) || tg.dead : !W.crit.includes(tg) || tg.dead || tg.carried;
+      if (gone || ac.t > 110) { a.ranchCD = simTime + 40; endAct(a); return; }
+      if (dist(a, tg) < 1.1 || (ac.t > 45 && dist(a, tg) < 3.5)) {
+        const site = penSite(); if (!site) { log('There is no open ground left for a pen.'); a.ranchCD = simTime + 600; endAct(a); return; }
+        if (ac.kind === 'pig') { W.animals.splice(W.animals.indexOf(tg), 1); W.respawn.push({ kind: 'boar', t: rnd(40, 60) }); } else W.crit.splice(W.crit.indexOf(tg), 1);
+        for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) clearGround(site.x + i, site.y + j);
+        ac.pen = { type: ac.kind, x: site.x, y: site.y, n: [], vis: [] }; W.pens.push(ac.pen); needRebuild = true;
+        ac.phase = 'lead'; ac.t2 = 0; say(a, 'Got you!', 2, true); log(`Farmer ${a.name} ropes a wild ${P.from} and fences a ${P.name} for it.`);
+      } else moveTo(a, tg.x, tg.y, 1.05, dt);
+      return;
+    }
+    ac.t2 += dt; const c = { x: ac.pen.x + 1.5, y: ac.pen.y + 2.25 };
+    if (moveTo(a, c.x, c.y, .8, dt) || dist(a, c) < .5 || ac.t2 > 90) {
+      ac.pen.n.push({ age: 2, m: P.mat() }); addXP(15); saveGame();
+      log(ac.kind === 'pig' ? `The wild boar settles into the pig pen. Well fed and washed, it is a pink pig now.` : `The ${P.from} settles into the new ${P.name}.`); a.ranchCD = simTime + 30; endAct(a);
+    }
+    return;
+  }
+  if (ac.phase === 'go') {
+    const c = { x: ac.pen.x + 1.5, y: ac.pen.y + 2.25 };
+    if (moveTo(a, c.x, c.y, .9, dt) || dist(a, c) < .5 || ac.t > 80) {
+      const i = ac.pen.n.findIndex(x => x.age >= x.m); if (i < 0 || ac.pen.n.length < 2) { endAct(a); return; }
+      ac.pen.n.splice(i, 1); const d = storeDest(a); ac.to = d.p; ac.store = d.store; ac.phase = 'carry'; ac.t2 = 0;
+    }
+    return;
+  }
+  ac.t2 += dt;
+  if (moveTo(a, ac.to.x, ac.to.y, .8, dt) || dist(a, ac.to) < .4 || ac.t2 > 90) { const over = ac.store ? storeFood(P.food) : P.food; a.meat += over; log(`Farmer ${a.name} brings a grown ${ac.kind} from the ${P.name}: ${P.food} food${ac.store ? ` for the storage (${W.food}/${FOOD_CAP})` : ''}.`); a.ranchCD = simTime + 20; saveGame(); endAct(a); }
+}
+function drawPen3D(pn, put = bput) {                     // fence, ground and shelter, baked into the scene
+  const x0 = pn.x + .08, y0 = pn.y + .08, x1 = pn.x + 2.92, y1 = pn.y + 1.92, wood = f => sh([132, 96, 58], faceK(f)), dark = f => sh([96, 68, 40], faceK(f));
+  if (pn.type === 'pig') box(x0 + .1, y0 + .1, x1 - .1, y1 - .1, 0, 1, (f, a, b, sx, sy) => sh(hash2(sx, sy, 5) > .6 ? [112, 80, 52] : [134, 98, 64], 1), put);
+  if (pn.type === 'chicken') box(x0 + .1, y0 + .1, x1 - .1, y1 - .1, 0, 1, (f, a, b, sx, sy) => sh(hash2(sx, sy, 5) > .7 ? [226, 204, 128] : [150, 176, 84], 1), put);
+  if (pn.type === 'cow') { box(x0 + .1, y0 + .05, x0 + 1.35, y0 + .95, 0, 15, (f, a, b) => sh(f === 'T' ? [150, 60, 48] : (Math.round(a * 20) % 4 === 0 ? [118, 44, 36] : [168, 62, 48]), faceK(f)), put); box(x0, y0 - .05, x0 + 1.45, y0 + 1.05, 15, 18, f => sh([92, 70, 52], faceK(f)), put); box(x0 + .55, y0 + .9, x0 + .95, y0 + .96, 0, 10, () => [40, 28, 22], put); }
+  if (pn.type === 'chicken') { box(x0 + .15, y0 + .1, x0 + .85, y0 + .65, 0, 8, f => sh([196, 150, 92], faceK(f)), put); box(x0 + .08, y0 + .04, x0 + .92, y0 + .72, 8, 11, f => sh([150, 62, 48], faceK(f)), put); }
+  if (pn.type === 'pig') box(x1 - .9, y0 + .2, x1 - .25, y0 + .42, 1, 4, dark, put);                    // the trough
+  const post = (x, y) => box(x - .04, y - .04, x + .04, y + .04, 0, 9, dark, put);
+  for (let i = 0; i <= 6; i++) { post(x0 + (x1 - x0) * i / 6, y0); post(x0 + (x1 - x0) * i / 6, y1); }
+  for (let j = 1; j < 4; j++) { post(x0, y0 + (y1 - y0) * j / 4); post(x1, y0 + (y1 - y0) * j / 4); }
+  for (const z of [3, 6]) { box(x0, y0 - .02, x1, y0 + .02, z, z + 1, wood, put); box(x0, y1 - .02, x1, y1 + .02, z, z + 1, wood, put); box(x0 - .02, y0, x0 + .02, y1, z, z + 1, wood, put); box(x1 - .02, y0, x1 + .02, y1, z, z + 1, wood, put); }
+}
 function drawSacks() { for (const k of W.sacks) if (!k.carrier) drawFrame(sackFrame(k), k.x, k.y, 0); }
 function drawCarriedSack(e) { const k = e.sack; if (!k || e.hidden) return; drawFrame(sackFrame(k), e.x + .02, e.y + .02, e.z + 15); }
 function updateSacks(dt) {
-  updateTreasure(dt);
+  updateTreasure(dt); updateCrit(dt);
   for (const k of W.sacks) {
     const c = k.carrier;
     if (c) { k.x = c.x; k.y = c.y; if (isDown(c) || (c.act && c.act.type === 'captive') || (!c.enemy && !W.archers.includes(c))) dropSack(c, isDown(c) ? 'as he falls' : ''); }
@@ -4118,7 +4346,7 @@ function updateDayNight() {
     { const ng = W.archers.filter(a => a.act && (a.act.type === 'kguard' || a.act.type === 'ksleep' || (a.act.type === 'guard' && a.act.night)));   // the king wakes: his night guard stands down
       if (W.king && ng.length > 1) log(`King ${W.king.name} wakes. The night guard stands down.`);
       for (const a of ng) { if (a.king && rooms('kcr').length) { a.act = { type: 'kcr', phase: 'go', t: 0 }; continue; } if (a.act.type === 'guard') { a.z = 0; a.hidden = false; const g = a.act.ground; if (g) { a.x = g.x; a.y = g.y; } } endAct(a); } W.kWall = false; }
-    { addXP(20); if (W.hanged) W.hanged = W.hanged.filter(h => h.until > simTime); W.stash.gold += DAY_GOLD; const S = stashPos(); W.floaters.push({ x: S.x, y: S.y, z: 16 + S.z, text: `+${DAY_GOLD}g`, t: 0 }); log(`A new day: +${DAY_GOLD}g for the stash.`); saveGame(); }
+    { addXP(20); critDay(); if (W.hanged) W.hanged = W.hanged.filter(h => h.until > simTime); W.stash.gold += DAY_GOLD; const S = stashPos(); W.floaters.push({ x: S.x, y: S.y, z: 16 + S.z, text: `+${DAY_GOLD}g`, t: 0 }); log(`A new day: +${DAY_GOLD}g for the stash.`); saveGame(); }
     log(`Dawn of day ${dayNum(simTime) + 1}. The camp wakes and stretches.`);
     const nf = W.nightFire;
     const campers = W.archers.filter(a => a.act && a.act.type === 'night');
@@ -4339,7 +4567,7 @@ function render() {
   for (const a of W.archers) if (a.act && a.act.type === 'recover' && a.act.long) drawSickBed(a);
   { const K = W.king, ka = K && K.act; if (ka && ka.type === 'ksleep' && ka.bed && !ka.bed.on && (ka.phase === 'sleep' || dist(K, ka.bed) < 2.5)) drawStrawBed(ka.bed.x, ka.bed.y, 3); }
   if (W.bandits && (W.bandits.fighting || W.bandits.state !== 'hide')) drawFire(W.bandits.fire);
-  if (!(editMode && editLevel < 0)) { drawTableFood(); drawSacks(); }
+  if (!(editMode && editLevel < 0)) { drawTableFood(); drawSacks(); drawCrit(); }
   const ents = [...W.archers, ...W.animals, ...W.enemies, ...(W.bandits && !W.bandits.fighting ? W.bandits.m : [])];
   for (const e of ents) if (e.z === 0 && !e.hidden && !veiled(e)) shadowAt(e.x, e.y, e.kind === 'troll' ? 17 : e.kind === 'boar' || e.kind === 'deer' || e.kind === 'wolf' ? 6 : 4);
   for (const e of W.animals) if (e.kind === 'eagle' && e.z > 0 && e.state !== 'perch') shadowAt(e.x, e.y, 3, .85);
@@ -4613,6 +4841,9 @@ function actText(a) {
     case 'stock': return 'Storing meat in the food storage';
     case 'getspear': return 'Fetching his spear';
     case 'lurk': return ac.phase === 'go' ? 'Slipping off into the woods' : ac.fire ? 'Sitting alone by his own fire' : 'Smoking alone in the woods';
+    case 'forage': return ({ go: 'Stalking game', aim: 'Drawing his bow', fetch: 'Fetching the kill', carry: 'Carrying the kill home' })[ac.phase];
+    case 'fish': return ({ go: 'Walking to the lake', cast: 'Fishing', carry: 'Carrying a giant fish home' })[ac.phase];
+    case 'ranch': return ({ go: ac.job === 'take' ? 'Walking to the pen' : 'Chasing wild stock', lead: 'Leading it to a new pen', carry: 'Carrying meat to the storage' })[ac.phase];
     case 'farm': return ({ go: 'Walking to the field', work: 'Tending rice and vegetables', carry: 'Carrying the harvest to the storage' })[ac.phase];
     case 'attend': return 'Attending the king';
     case 'portal': return 'Running for the portal';
