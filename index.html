@@ -5228,6 +5228,27 @@ document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click'
 setViewLevel(3);
 $('zout').addEventListener('click', () => setZoomLevel(zi - 1));
 cv.addEventListener('wheel', ev => { ev.preventDefault(); setZoomLevel(zi + (ev.deltaY < 0 ? 1 : -1)); }, { passive: false });
+// two-finger pinch on a phone: spread to zoom in on the spot between the fingers, pinch to zoom out
+const touchPts = new Map(); let pinch = null;
+cv.addEventListener('pointerdown', ev => {
+  if (ev.pointerType !== 'touch') return; touchPts.set(ev.pointerId, ep(ev));
+  if (touchPts.size === 2) { const [a, b] = [...touchPts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; drag = null; painting = false; ev.stopImmediatePropagation(); ev.preventDefault(); }
+  else if (touchPts.size > 2) ev.stopImmediatePropagation();
+}, true);
+cv.addEventListener('pointermove', ev => {
+  if (!touchPts.has(ev.pointerId)) return; touchPts.set(ev.pointerId, ep(ev));
+  if (!pinch || touchPts.size < 2) return;
+  ev.stopImmediatePropagation();
+  const [a, b] = [...touchPts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), r = d / pinch.d, dir = r > 1.28 ? 1 : r < .78 ? -1 : 0;
+  if (!dir) return;
+  pinch.d = d;
+  if (zi + dir < 0 || zi + dir >= ZOOMS.length) return;
+  const rc = cvRect(), k = rc.width / VB.w, at = { x: ((a.x + b.x) / 2 - rc.left) / k + VB.x, y: ((a.y + b.y) / 2 - rc.top) / k + VB.y };
+  setZoomLevel(zi + dir);
+  if (zi && !selected) { camC = { x: clamp(at.x, VB0.x, VB0.x + VB0.w), y: clamp(at.y, VB0.y, VB0.y + VB0.h) }; cam = null; }
+}, true);
+const pinchEnd = ev => { if (!touchPts.has(ev.pointerId)) return; touchPts.delete(ev.pointerId); if (pinch) { ev.stopImmediatePropagation(); drag = null; if (touchPts.size === 0) pinch = null; } };
+cv.addEventListener('pointerup', pinchEnd, true); cv.addEventListener('pointercancel', pinchEnd, true);
 
 
 // ================= interface: HUD, shop, menus, title =================
