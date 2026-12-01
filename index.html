@@ -1768,9 +1768,9 @@ function newWorld(save) {
   W.crit = []; W.schools = []; W.pens = save && Array.isArray(save.pens) ? save.pens.filter(p => p && PEN[p.t]).map(p => ({ type: p.t, x: p.x | 0, y: p.y | 0, n: (p.n && p.n.length ? p.n : [{ age: 2, m: 6 }]).map(q => ({ age: q.age | 0, m: q.m | 0 || 6 })), d: p.d | 0, vis: [] })) : []; stockWild();
   W.hanged = save && Array.isArray(save.hang) ? save.hang.filter(h => h && h.until > (save.t || 0)) : [];
   if (save && save.king) { const K = W.archers.find(a => a.name === save.king); if (K) { W.king = K; K.king = true; K.unit = 'sword'; W.age = 300; } }   // the crowned king keeps his crown
-  simTime = save && save.t ? Math.floor(save.t / CYCLE) * CYCLE : 0; selected = null; logEl.innerHTML = '';
+  simTime = save && save.t > 0 ? +save.t : 0; selected = null;   // pick up at the very hour the player left off logEl.innerHTML = '';
   for (const a of W.archers) W.seen[a.id].t = simTime;
-  log(save ? `Morning of day ${dayNum(simTime)}. The company musters in the yard: ${W.archers.length} men, ${W.stash.gold} gold in the stash.` : 'Morning. Two archers, two swordsmen and two spearmen muster outside their new barracks. The stash is empty: hunt, and send men after buried treasure.');
+  log(save ? `${simTime % CYCLE < 30 ? 'Morning of day' : 'You return on day'} ${dayNum(simTime)}. The company musters in the yard: ${W.archers.length} men, ${W.stash.gold} gold in the stash.` : 'Morning. Two archers, two swordsmen and two spearmen muster outside their new barracks. The stash is empty: hunt, and send men after buried treasure.');
 }
 
 // ================= log & speech =================
