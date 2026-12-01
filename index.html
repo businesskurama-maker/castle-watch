@@ -5025,9 +5025,11 @@ function tick(now) {
 }
 
 // ================= camera, layout, input =================
+let zoomF = 0;                                          // a free zoom factor while two fingers pinch; 0 means use the stepped level
 function camera() {
   if (!zi) { VB = VB0; return; }
-  let w = VB0.w / ZOOMS[zi], h = VB0.h / ZOOMS[zi]; const asp = stage.clientWidth / Math.max(1, stage.clientHeight);
+  const zf = zoomF > 1 ? zoomF : ZOOMS[zi];
+  let w = VB0.w / zf, h = VB0.h / zf; const asp = stage.clientWidth / Math.max(1, stage.clientHeight);
   if (asp > w / h) w = Math.min(VB0.w, h * asp); else h = Math.min(VB0.h, w / asp);
   w = Math.round(w); h = Math.round(h);
   const [tx, ty] = selected && !camC ? scr(selected.x, selected.y, selected.z) : camC ? [camC.x, camC.y] : scr(GX / 2, 16);
@@ -5041,7 +5043,7 @@ function camera() {
 }
 function setZoomLevel(n) {
   const keep = zi ? { x: VB.x + VB.w / 2, y: VB.y + VB.h / 2 } : null;
-  zi = clamp(n, 0, ZOOMS.length - 1); zoom = zi > 0;
+  zoomF = 0; zi = clamp(n, 0, ZOOMS.length - 1); zoom = zi > 0;
   if (!zoom) camC = null; else if (keep && !selected) camC = keep;
   cam = null; camera(); cv.width = VB.w; cv.height = VB.h;
   zoomBtn.classList.toggle('on', zoom); zoomBtn.setAttribute('aria-pressed', String(zoom)); zoomBtn.textContent = zoom ? `Zoom ${ZOOMS[zi]}× (reset)` : 'Zoom 2×';
@@ -5232,24 +5234,34 @@ document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click'
 setViewLevel(3);
 $('zout').addEventListener('click', () => setZoomLevel(zi - 1));
 cv.addEventListener('wheel', ev => { ev.preventDefault(); setZoomLevel(zi + (ev.deltaY < 0 ? 1 : -1)); }, { passive: false });
-// two-finger pinch on a phone: spread to zoom in on the spot between the fingers, pinch to zoom out
+// two-finger pinch on a phone: the view grows and shrinks smoothly with the fingers, around the spot between them
 const touchPts = new Map(); let pinch = null;
+function setZoomFree(f, mx, my) {                        // mx, my: the pinch midpoint in the stage's own space
+  const rc = cvRect(), k = rc.width / VB.w, fx = clamp((mx - rc.left) / rc.width, 0, 1), fy = clamp((my - rc.top) / rc.height, 0, 1), ax = VB.x + fx * VB.w, ay = VB.y + fy * VB.h;
+  f = clamp(f, 1, ZOOMS[ZOOMS.length - 1]);
+  if (f < 1.03) { zoomF = 0; zi = 0; zoom = false; camC = null; cam = null; }
+  else {
+    zoomF = f; zoom = true; zi = Math.max(1, ZOOMS.reduce((b, z, n) => Math.abs(z - f) < Math.abs(ZOOMS[b] - f) ? n : b, 1));
+    if (!selected) {                                     // keep the ground under the fingers where it is
+      let w = VB0.w / f, h = VB0.h / f; const asp = stage.clientWidth / Math.max(1, stage.clientHeight); if (asp > w / h) w = Math.min(VB0.w, h * asp); else h = Math.min(VB0.h, w / asp);
+      camC = { x: clamp(ax - (fx - .5) * w, VB0.x, VB0.x + VB0.w), y: clamp(ay - (fy - .5) * h + 10, VB0.y, VB0.y + VB0.h) };
+    }
+    cam = null;
+  }
+  camera(); if (cv.width !== VB.w || cv.height !== VB.h) { cv.width = VB.w; cv.height = VB.h; }
+  zoomBtn.classList.toggle('on', zoom); $('zin').disabled = f >= ZOOMS[ZOOMS.length - 1] - .01; $('zout').disabled = !zoom; $('zlv').textContent = (zoom ? Math.round(f * 10) / 10 : 1) + '×'; resize();
+}
 cv.addEventListener('pointerdown', ev => {
   if (ev.pointerType !== 'touch') return; touchPts.set(ev.pointerId, ep(ev));
-  if (touchPts.size === 2) { const [a, b] = [...touchPts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; drag = null; painting = false; ev.stopImmediatePropagation(); ev.preventDefault(); }
+  if (touchPts.size === 2) { const [a, b] = [...touchPts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: zoomF > 1 ? zoomF : ZOOMS[zi] }; drag = null; painting = false; ev.stopImmediatePropagation(); ev.preventDefault(); }
   else if (touchPts.size > 2) ev.stopImmediatePropagation();
 }, true);
 cv.addEventListener('pointermove', ev => {
   if (!touchPts.has(ev.pointerId)) return; touchPts.set(ev.pointerId, ep(ev));
   if (!pinch || touchPts.size < 2) return;
   ev.stopImmediatePropagation();
-  const [a, b] = [...touchPts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), r = d / pinch.d, dir = r > 1.28 ? 1 : r < .78 ? -1 : 0;
-  if (!dir) return;
-  pinch.d = d;
-  if (zi + dir < 0 || zi + dir >= ZOOMS.length) return;
-  const rc = cvRect(), k = rc.width / VB.w, at = { x: ((a.x + b.x) / 2 - rc.left) / k + VB.x, y: ((a.y + b.y) / 2 - rc.top) / k + VB.y };
-  setZoomLevel(zi + dir);
-  if (zi && !selected) { camC = { x: clamp(at.x, VB0.x, VB0.x + VB0.w), y: clamp(at.y, VB0.y, VB0.y + VB0.h) }; cam = null; }
+  const [a, b] = [...touchPts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+  setZoomFree(pinch.z * d / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2);
 }, true);
 const pinchEnd = ev => { if (!touchPts.has(ev.pointerId)) return; touchPts.delete(ev.pointerId); if (pinch) { ev.stopImmediatePropagation(); drag = null; if (touchPts.size === 0) pinch = null; } };
 cv.addEventListener('pointerup', pinchEnd, true); cv.addEventListener('pointercancel', pinchEnd, true);
