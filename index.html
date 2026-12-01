@@ -166,6 +166,14 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
 @media (orientation:portrait) and (max-width:700px){.rot{display:block}.hb span{display:none}.hb{min-width:44px}.units{grid-template-columns:repeat(2,minmax(0,1fr))}.res .lg{display:none}}
 @media (max-height:440px){.hb{height:42px;min-width:50px;font-size:11px}.hb svg{width:17px;height:17px}.res .lg{height:30px}.chip{padding:3px 6px;font-size:13px}.it{width:70px;height:70px;grid-template-rows:32px auto auto}.it img{max-height:32px}.unit .pt{height:52px}.unit p{display:none}.title img{height:46vh}.bhint{display:none}}
 @media (max-width:860px){.hb span{display:none}.hb{min-width:42px;padding:4px 6px}.res .lg{display:none}.chip small{display:none}}
+/* forced landscape: on a phone held upright the whole game is turned on its side */
+body.rot90 #stage{position:fixed!important;left:100%!important;top:0!important;right:auto!important;bottom:auto!important;width:var(--ih,100vh)!important;height:var(--iw,100vw)!important;transform:rotate(90deg);transform-origin:0 0}
+body.rot90 .rot{display:none}
+body.rot90 #myBadge{top:56px}body.rot90 #myBadge img{width:45px;height:50px}
+body.rot90 .hb{height:42px;min-width:44px;font-size:11px;padding:4px 6px}body.rot90 .hb svg{width:17px;height:17px}body.rot90 .hb span{display:none}body.rot90 .res .lg{display:none}body.rot90 .chip{padding:3px 6px;font-size:13px}body.rot90 .chip small{display:none}
+body.rot90 .it{width:70px;height:70px;grid-template-rows:32px auto auto}body.rot90 .it img{max-height:32px}body.rot90 .unit .pt{height:52px}body.rot90 .unit p{display:none}body.rot90 .title img{height:46vw}body.rot90 .bhint{display:none}
+/* upright by choice: the buttons drop under the resource bar instead of covering it */
+@media (orientation:portrait) and (max-width:700px){body:not(.rot90) .tr{top:calc(max(8px,env(safe-area-inset-top)) + 56px);left:8px;right:8px;justify-content:space-between;gap:4px}body:not(.rot90) #myBadge{top:128px}body:not(.rot90) .tl > :first-child{margin-bottom:66px}body:not(.rot90) .chip small{display:none}body:not(.rot90) .chip{padding:3px 6px;font-size:13px}}
 @media (prefers-reduced-motion:reduce){.title img,.alert{animation:none}.drawer{transition:none}}
 </style>
 </head>
@@ -218,7 +226,7 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
     <div class="wb"><div class="units" id="units"></div></div></div></div>
   <div class="veil" id="menu" hidden><div class="win sm plate" role="dialog" aria-label="Menu">
     <div class="wh"><h2>Castle Watch</h2><button class="x" data-close aria-label="Close">×</button></div>
-    <div class="wb"><button class="big pri" id="mWorld">World map · Invade</button><button class="big" id="mPris">Prisoners</button><button class="big pri" id="mBuy">Buy gold</button><button class="big" id="mOwner" hidden>Purchases (owner)</button><button class="big" id="mHelp">How to play</button><button class="big" id="mPrices">Price list</button><button class="big" id="mFull">Full screen</button><button class="big" id="mAbout">About the game</button><button class="big dan" id="mNew">New game</button></div></div></div>
+    <div class="wb"><button class="big pri" id="mWorld">World map · Invade</button><button class="big" id="mPris">Prisoners</button><button class="big pri" id="mBuy">Buy gold</button><button class="big" id="mOwner" hidden>Purchases (owner)</button><button class="big" id="mHelp">How to play</button><button class="big" id="mPrices">Price list</button><button class="big" id="mFull">Full screen</button><button class="big" id="mOrient">Screen: landscape</button><button class="big" id="mAbout">About the game</button><button class="big dan" id="mNew">New game</button></div></div></div>
   <div class="veil" id="info" hidden><div class="win plate" role="dialog" aria-label="Information">
     <div class="wh"><h2 id="infoT"></h2><button class="x" data-close aria-label="Close">×</button></div>
     <div class="wb" id="infoB"></div></div></div>
@@ -5049,17 +5057,28 @@ function cropToScene() {
   VB0 = VB = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }; cv.width = VB.w; cv.height = VB.h;
 }
 const ro = new ResizeObserver(() => requestAnimationFrame(resize)); ro.observe(stage);
-window.addEventListener('resize', resize);
+const ORI_KEY = 'castle-watch-orient';
+function wantLand() { try { return localStorage.getItem(ORI_KEY) !== 'portrait'; } catch (e) { return true; } }
+function isRot() { return document.body.classList.contains('rot90'); }
+function applyOrient() {                                // landscape is the default: a phone held upright gets the game turned on its side
+  const st = document.documentElement.style; st.setProperty('--iw', innerWidth + 'px'); st.setProperty('--ih', innerHeight + 'px');
+  document.body.classList.toggle('rot90', wantLand() && innerHeight > innerWidth * 1.15 && innerWidth < 760);
+  const b = $('mOrient'); if (b) b.textContent = wantLand() ? 'Screen: landscape' : 'Screen: upright';
+  requestAnimationFrame(resize);
+}
+function ep(ev) { return isRot() ? { x: ev.clientY, y: innerWidth - ev.clientX } : { x: ev.clientX, y: ev.clientY }; }   // a pointer position in the stage's own, unturned space
+function cvRect() { const r = cv.getBoundingClientRect(); return isRot() ? { left: r.top, top: innerWidth - r.right, width: r.height, height: r.width } : r; }
+window.addEventListener('resize', applyOrient); window.addEventListener('orientationchange', () => setTimeout(applyOrient, 120));
 function pickAt(ev) {
-  const r = cv.getBoundingClientRect(), k = r.width / VB.w;
-  const sx = (ev.clientX - r.left) / k + VB.x, sy = (ev.clientY - r.top) / k + VB.y;
+  const r = cvRect(), k = r.width / VB.w, q = ep(ev);
+  const sx = (q.x - r.left) / k + VB.x, sy = (q.y - r.top) / k + VB.y;
   let best = null, bd = 12;
   for (const [e, [hx, hy]] of heads) { const [fx, fy] = scr(e.x, e.y, e.z); const d = Math.hypot(sx - fx, sy - (fy + hy) / 2); if (d < bd) { bd = d; best = e; } }
   return best;
 }
 function tileAt(ev) {
-  const r = cv.getBoundingClientRect(), k = r.width / VB.w;
-  const sx = (ev.clientX - r.left) / k + VB.x, sy = (ev.clientY - r.top) / k + VB.y;
+  const r = cvRect(), k = r.width / VB.w, q = ep(ev);
+  const sx = (q.x - r.left) / k + VB.x, sy = (q.y - r.top) / k + VB.y;
   const z = editLevel >= 0 ? editLevel * BH : 0, u = (sx - OX) / 16, v = (sy + z - OY) / 8;
   const x = Math.floor((u + v) / 2), y = Math.floor((v - u) / 2);
   return x >= 0 && y >= 0 && x < GX && y < GY ? { x, y } : null;
@@ -5135,7 +5154,7 @@ function paintAt(t) {
 let drag = null;
 cv.addEventListener('pointerdown', ev => {
   if (editMode) { painting = true; try { cv.setPointerCapture(ev.pointerId); } catch (e) {} hoverTile = tileAt(ev); paintAt(hoverTile); ev.preventDefault(); return; }
-  drag = { x: ev.clientX, y: ev.clientY, moved: false, id: ev.pointerId };
+  { const q = ep(ev); drag = { x: q.x, y: q.y, moved: false, id: ev.pointerId }; }
 });
 cv.addEventListener('pointerup', ev => {
   if (editMode || !drag) return;
@@ -5144,10 +5163,10 @@ cv.addEventListener('pointerup', ev => {
 });
 cv.addEventListener('pointermove', ev => {
   if (!editMode && drag && zi) {
-    const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+    const q = ep(ev), dx = q.x - drag.x, dy = q.y - drag.y;
     if (drag.moved || Math.hypot(dx, dy) > 6) {
       if (!drag.moved) { drag.moved = true; try { cv.setPointerCapture(drag.id); } catch (e) {} if (!camC) camC = { x: VB.x + VB.w / 2, y: VB.y + VB.h / 2 }; }
-      const k = cv.clientWidth / VB.w; camC.x -= dx / k; camC.y -= dy / k; drag.x = ev.clientX; drag.y = ev.clientY;
+      const k = cv.clientWidth / VB.w; camC.x -= dx / k; camC.y -= dy / k; drag.x = q.x; drag.y = q.y;
       camC.x = clamp(camC.x, VB0.x, VB0.x + VB0.w); camC.y = clamp(camC.y, VB0.y, VB0.y + VB0.h); cam = null;
     }
     return;
@@ -5278,12 +5297,14 @@ function initUI() {
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closePanels));
   document.querySelectorAll('.veil').forEach(v => v.addEventListener('pointerdown', e => { if (e.target === v && v.id !== 'confirm') closePanels(); }));
   $('mFull').addEventListener('click', () => { closePanels(); goFull(); });
+  $('mOrient').addEventListener('click', () => { const land = !wantLand(); try { localStorage.setItem(ORI_KEY, land ? 'landscape' : 'portrait'); } catch (e) {} if (!land) { try { screen.orientation.unlock(); } catch (e) {} } else if (matchMedia('(pointer: coarse)').matches) goFull(); closePanels(); applyOrient(); toast(land ? 'Landscape view. Turn your phone sideways.' : 'Upright view. Turn it back any time from the Menu.'); });
+  applyOrient();
   $('mHelp').addEventListener('click', () => info('How to play', `<p style="margin:0 0 8px;color:var(--stone);line-height:1.45">Your men think for themselves: they hunt, cook, eat, rest, patrol and fight. You decide what to <b>build</b> and who to <b>recruit</b>.</p>
     <div class="prices"><span>Gold</span><span>Kept in the stash chest. Raiders will try to carry it off.</span><span>Earning</span><span>1g for every animal hunted, a rare treasure chest your men fetch home (20 to 50g, about one every three days), and ${DAY_GOLD}g each new day.</span><span>Recruit</span><span>Hire men from the Recruit shop, up to ${MAX_MEN}.</span><span>Build</span><span>Pick a block, then tap or drag on the grid. Each tile costs gold.</span><span>Floors</span><span>2F, 3F, 4F and the dungeon each cost ${FLOOR_PRICE}g to unlock.</span><span>Rooms</span><span>Kitchen, food storage and dining table keep the company fed.</span><span>Look around</span><span>Zoom with + and −, drag to pan, tap a man to follow him.</span></div>`));
   $('mPrices').addEventListener('click', () => info('Price list', `<div class="prices">${Object.keys(UNIT_PRICE).map(u => `<span>${UNIT_INFO[u][0]}<b>${UNIT_PRICE[u]}g</b></span>`).join('')}${Object.keys(PRICE).filter(t => t !== 'erase').map(t => `<span>${TOOLS[t]}<b>${PRICE[t] ? PRICE[t] + 'g' : 'Free'}</b></span>`).join('')}<span>Unlock a floor or the dungeon<b>${FLOOR_PRICE}g</b></span></div>`));
   $('mNew').addEventListener('click', () => { closePanels(); ask('New game', 'Start over with a fresh starter pack and new terrain? Your current castle and company will be lost.', 'Start a new game', startNew); });
   if (hadSave) { $('tPlay').textContent = 'Continue'; $('tNew').hidden = false; }
-  $('tPlay').addEventListener('click', () => { $('title').hidden = true; playing = true; if (matchMedia('(display-mode: standalone)').matches || matchMedia('(pointer: coarse)').matches) goFull(); });
+  $('tPlay').addEventListener('click', () => { $('title').hidden = true; playing = true; if (wantLand() && (matchMedia('(display-mode: standalone)').matches || matchMedia('(pointer: coarse)').matches)) goFull(); });
   $('tNew').addEventListener('click', () => ask('New game', 'Start over with a fresh starter pack and new terrain? Your saved castle will be lost.', 'Start a new game', () => { startNew(); $('title').hidden = true; playing = true; }));
   setInterval(() => { if (playing) saveGame(); }, 15000);
   addEventListener('pagehide', saveGame); document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
@@ -5620,7 +5641,7 @@ function renderWorld() {
   loadMapLib().then(() => {
     if (!$('wmMap') || lmap) return;
     const map = lmap = new maplibregl.Map({ container: 'wmMap', style: MAP_STYLE, center: [geo.lng, geo.lat], zoom: 17, maxZoom: 19.5, pitch: 55, bearing: -35, maxPitch: 60, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });   // tilted like the game's own isometric view
-    map.touchZoomRotate.disableRotation();
+    map.touchZoomRotate.disableRotation(); if (isRot()) { map.dragPan.disable(); map.touchZoomRotate.disable(); map.scrollZoom.disable(); map.doubleClickZoom.disable(); }
     map.on('load', () => {
       if (lmap !== map) return;
       const feats = [{ type: 'Feature', properties: { k: 'me' }, geometry: { type: 'Polygon', coordinates: [ring(d.me.lng, d.me.lat, 30)] } }]
