@@ -5506,7 +5506,7 @@ async function myPurchases() {
 function buyGold(i, method) {
   if (!AUTH_ON || !session) return info('Buy gold', '<div class="shopx"><p>Sign in with Google at castlewatch.archieomega.pro to buy gold.</p></div>');
   if (i == null) {
-    info('Buy gold', `<div class="shopx"><p>Choose a pack. Gold is added to your stash after an admin confirms your payment. <b style="color:var(--gold2)">Approval can take from 5 minutes up to 2 hours.</b></p><div class="gp">${PACKS.map((p, k) => `<button class="big" data-buy="${k}"><b>${p[1]}g</b><small>₱${p[0]}</small></button>`).join('')}</div><h3>Your purchases</h3><div id="bgMine"><p>Loading…</p></div></div>`);
+    info('Buy gold', `<div class="shopx"><p>Choose a pack. Gold is added to your stash after an admin confirms your payment. <b style="color:var(--gold2)">Approval can take from 5 minutes up to 2 hours.</b></p><div class="gp">${PACKS.map((p, k) => `<button class="big" data-buy="${k}"><b>${p[1]}g</b><small>₱${p[0]}</small></button>`).join('')}</div><h3>Promo code</h3><div class="rw" style="align-items:flex-start"><input id="pcCode" maxlength="24" placeholder="Enter a promo code" autocomplete="off" autocapitalize="none" spellcheck="false" style="flex:2;min-width:150px"><button class="big pri" data-promo="1" style="flex:1">Redeem</button></div><p id="pcMsg" role="status"></p><h3>Your purchases</h3><div id="bgMine"><p>Loading…</p></div></div>`);
     claimGold(); myPurchases(); return;
   }
   const [php, gold] = PACKS[i];
@@ -5527,6 +5527,17 @@ async function sendPurchase(i, method, btn) {
     info('Payment sent', `<div class="shopx"><p>Thank you. Your <b>${PACKS[i][1]}g</b> will be added to your stash once an admin has checked the payment. <b style="color:var(--gold2)">This can take from 5 minutes up to 2 hours.</b> You can keep playing; the gold arrives on its own.</p><div class="rw"><button class="big pri" data-buy="">My purchases</button></div></div>`);
   } catch (e) { btn.disabled = false; msg.textContent = e.message; }
 }
+async function redeemPromo(btn) {
+  const code = ($('pcCode').value || '').trim(), msg = $('pcMsg');
+  if (!code) { msg.textContent = 'Type your promo code first.'; return; }
+  btn.disabled = true; msg.textContent = 'Checking…';
+  try {
+    const g = +(await rpc('cw_redeem', { p_code: code })) || 0;
+    if (g > 0) { W.stash.gold += g; saveGame(); cloudUpload(true); sfx('level'); log(`🎁 Promo code redeemed: +${g}g for the stash.`); toast(`Promo code accepted: +${g}g added to your stash.`); msg.textContent = `+${g}g added to your stash. Enjoy!`; $('pcCode').value = ''; updateHUD(); }
+    else msg.textContent = 'That promo code is not valid.';
+  } catch (e) { sfx('deny'); msg.textContent = e.message; }
+  btn.disabled = false;
+}
 async function ownerPanel() {
   info('Purchases (owner)', '<div class="shopx" id="ownBox"><p>Loading…</p></div>');
   try {
@@ -5537,7 +5548,8 @@ async function ownerPanel() {
 }
 $('infoB').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.buy != null) buyGold(b.dataset.buy === '' ? null : +b.dataset.buy);
+  if (b.dataset.promo) redeemPromo(b);
+  else if (b.dataset.buy != null) buyGold(b.dataset.buy === '' ? null : +b.dataset.buy);
   else if (b.dataset.pay) { const [i, m] = b.dataset.pay.split('|'); buyGold(+i, m); }
   else if (b.dataset.send) { const [i, m] = b.dataset.send.split('|'); sendPurchase(+i, m, b); }
   else if (b.dataset.dec) { const [id, ok] = b.dataset.dec.split('|'); b.disabled = true; try { await rpc('cw_admin_decide', { p_id: id, p_approve: ok === '1' }); } catch (err) { toast(err.message); } ownerPanel(); }
