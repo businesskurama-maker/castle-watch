@@ -3487,8 +3487,8 @@ function guardPosts() {
   }
   const all = [...tops.values()].filter(p => !BUILD.has((p.L + 1) + ',' + Math.floor(p.x) + ',' + Math.floor(p.y)));
   const posts = [];
-  for (const p of all.sort((p, q) => (q.y + q.z / 40) - (p.y + p.z / 40))) { if (posts.every(o => dist(o, p) > 2.6)) posts.push(p); if (posts.length >= 4) break; }
-  if (!posts.length) return [{ x: HX + 6.95, y: 9.1, z: 0 }, { x: HX + 8.15, y: 9.1, z: 0 }];   // no walls yet: sentries at the gate
+  for (const p of all.sort((p, q) => (q.z - p.z) || ((q.y + q.x * .01) - (p.y + p.x * .01)))) { if (posts.every(o => dist(o, p) > 2.4)) posts.push(p); if (posts.length >= 6) break; }   // towers first: the highest tops, then the walls facing the road
+  for (const g of [{ x: HX + 6.95, y: 9.1, z: 0 }, { x: HX + 8.15, y: 9.1, z: 0 }]) { const q = walkable(g.x, g.y) ? g : spotNear(g, 1.5); if (q && posts.length < 8) posts.push({ x: q.x, y: q.y, z: 0 }); }   // and two sentries on the ground at the gate
   return posts;
 }
 function postGround(p) {
@@ -3496,22 +3496,33 @@ function postGround(p) {
   for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0], [0, 1.6], [1, 1], [-1, 1]]) { const q = { x: p.x + dx, y: p.y + dy }; if (walkable(q.x, q.y)) return q; }
   return spotNear(p, 2);
 }
-function commanderTick(dt) {
-  const C = W.archers.find(a => a.unit === 'commander' && standing(a));
-  if (!C || (W.guardT = (W.guardT || 6) - dt) > 0) return;
-  W.guardT = W.raid ? 8 : 25;
-  const posts = guardPosts(), guards = W.archers.filter(a => a.act && a.act.type === 'guard');
-  const want = Math.min(posts.length, Math.max(W.raid ? 2 : 1, Math.ceil(W.archers.filter(isBow).length / 3)));
+function commanderTick(dt) {                             // the commander, or else the king, keeps 2 to 6 men on guard: towers and walls first, then the gate
+  const awake = a => a && standing(a) && !(a.act && (a.act.phase === 'sleep' || ['ksleep', 'kcr', 'down', 'recover'].includes(a.act.type)));
+  const C = W.archers.find(a => a.unit === 'commander' && awake(a)) || (awake(W.king) ? W.king : null);
+  if (C) W.guardOrder = true;                              // once given, the order stands while he sleeps: reliefs go up on their own
+  if ((!C && !W.guardOrder) || (W.guardT = (W.guardT || 6) - dt) > 0) return;
+  W.guardT = W.raid ? 8 : 15;
+  const posts = guardPosts(), guards = W.archers.filter(a => a.act && a.act.type === 'guard'), men = W.archers.filter(a => !a.king).length;
+  const want = Math.min(posts.length, 6, Math.max(2, Math.ceil(men / 3)), Math.max(1, men - 2));
   if (guards.length >= want) return;
-  const taken = new Set(guards.map(g => g.act.post.x + ',' + g.act.post.y));
-  const open = posts.filter(p => !taken.has(p.x + ',' + p.y));
-  const free = W.archers.filter(a => isBow(a) && !a.king && standing(a) && a.energy > 35 && a.hunger < 75 && a.thirst < 75 && (!a.act || ['patrol', 'cpatrol', 'rest', 'talk', 'tax', 'night'].includes(a.act.type) && a.act.phase !== 'sleep')).sort((p, q) => dist(p, C) - dist(q, C));
+  const taken = new Set(guards.map(g => g.act.post.x + ',' + g.act.post.y)), open = posts.filter(p => !taken.has(p.x + ',' + p.y));
+  const near = C || W.king || { x: HX + 7.5, y: 9 }, short = guards.length < 2, ok = a => !a.king && a !== C && standing(a) && !a.hidden && !a.sack && a.energy > (short ? 28 : 35) && a.hunger < (short ? 101 : 75) && a.thirst < (short ? 101 : 75) && a.health > 50 && (!a.act || (short && a.act.phase === 'sleep' && ['night', 'rest', 'camp', 'join'].includes(a.act.type) && a.energy > 45) ||   // never fewer than two: a rested sleeper is woken for the watch
+     !['fight', 'duel', 'melee', 'tfight', 'flee', 'retreat', 'aid', 'bind', 'escort', 'guard', 'kguard', 'down', 'recover', 'retrieve', 'captive', 'search', 'serve', 'dine', 'kcook', 'settable', 'dungeon', 'cavemeet', 'cavelook', 'caverescue', 'cavehome', 'cavewin', 'portal', 'attend'].includes(a.act.type) && !['sleep', 'guard', 'butcher', 'collect', 'haul', 'cook', 'eat'].includes(a.act.phase) && !a.act.builder);
+  const bows = W.archers.filter(a => isBow(a) && ok(a)).sort((p, q) => dist(p, near) - dist(q, near)), blades = W.archers.filter(a => ['sword', 'spear', 'shield', 'knight', 'axe'].includes(a.unit) && !a.noSpear && ok(a)).sort((p, q) => dist(p, near) - dist(q, near));
   const picked = [];
-  for (const p of open) { const a = free.shift(); if (!a || picked.length >= want - guards.length) break; endAct(a); a.act = { type: 'guard', phase: 'go', t: 0, post: p, ground: postGround(p), dur: rnd(120, 220), aimT: 0 }; picked.push(a); }
+  for (const p of open) {
+    if (picked.length >= (short ? 2 : want) - guards.length) break;
+    const a = p.z > 0 ? (bows.shift() || (W.raid ? null : blades.shift())) : (blades.shift() || bows.shift()); if (!a) continue;   // bowmen take the heights first; swords and spears hold the gate, or a tower when no bow is free
+    if (a.act && a.act.type === 'hunt' && a.act.party) a.act.party.forEach(o => { if (o.act && o.act.type === 'hunt') endAct(o); });
+    endAct(a); a.act = { type: 'guard', phase: 'go', t: 0, post: p, ground: postGround(p), dur: rnd(180, 420), aimT: 0, look: 2 }; picked.push(a);
+  }
   if (!picked.length) return;
-  const names = picked.map(a => a.name).join(' and '), wall = picked[0].act.post.z > 0;
-  say(C, wall ? `${names}, up on the walls! Watch for intruders!` : `${names}, stand sentry at the gate!`, 2.8, true);
-  log(`Commander ${C.name} posts ${names} ${wall ? 'atop the castle walls' : 'at the gate'} to guard against intruders.`);
+  const up = picked.filter(a => a.act.post.z > 0), gate = picked.filter(a => !a.act.post.z), list = l => l.map(a => a.name).join(' and ');
+  if (!C) { log(`${list(picked)} relieve${picked.length > 1 ? '' : 's'} the guard on the castle, as ordered.`); return; }
+  const who = (C.king ? 'King ' : 'Commander ') + C.name;
+  say(C, up.length ? `${list(up)}, up on the towers! Guard the castle!` : `${list(gate)}, stand sentry at the gate!`, 3, true);
+  picked.forEach((a, i) => { a.sayAt = -99; if (i < 2) say(a, pick(['Aye, to my post!', 'On my way, sire.', 'I will keep watch.']), 2, true); });
+  log(`${who} orders ${up.length ? list(up) + ' up onto the towers and walls' : ''}${up.length && gate.length ? ', and ' : ''}${gate.length ? list(gate) + ' to the gate' : ''} to guard the castle.`);
 }
 function guardTarget(a) {
   const near = (x, r) => dist(a, x) < r;
@@ -3528,7 +3539,8 @@ function updateGuard(a, ac, dt) {
   }
   if (ac.phase === 'climb') { if (ac.t > 1.2) { a.hidden = false; a.x = P.x; a.y = P.y; a.z = P.z; a.fx = 1; a.fy = 1; ac.phase = 'watch'; ac.t = 0; ac.look = 3; } return; }
   if (ac.phase === 'descend') { if (ac.t > 1) { a.hidden = false; a.z = 0; a.x = ac.ground.x; a.y = ac.ground.y; endAct(a); } return; }
-  const tg = guardTarget(a);
+  const tg = isBow(a) ? guardTarget(a) : null;   // only bowmen loose arrows from their post
+  if (!isBow(a) && P.z && W.raid && ac.phase === 'watch') { ac.phase = 'descend'; ac.t = 0; a.hidden = true; say(a, 'Raiders! I am coming down!', 2, true); return; }   // a blade is no use up there in a fight
   if (tg) {
     ac.phase = 'shoot'; face(a, tg.x - a.x, tg.y - a.y, true); ac.aimT += dt;
     if (ac.aimT > 1.1) { ac.aimT = 0; if (tg.kind === 'troll') { if (Math.random() < .7) trollHit(tg, a); shoot(a, tg, 0); } else shoot(a, tg, tg.type === 'archer' ? .5 : .55);
@@ -3537,7 +3549,7 @@ function updateGuard(a, ac, dt) {
   }
   ac.phase = 'watch'; ac.aimT = 0;
   if ((ac.look -= dt) <= 0) { ac.look = rnd(3, 7); a.fx = Math.random() < .5 ? -1 : 1; a.fy = Math.random() < .7 ? 1 : -1; if (Math.random() < .08) say(a, pick(['All clear on the wall!', 'Nothing moves out there.', 'Cold up here.']), 1.8); }
-  if ((ac.t > ac.dur || a.hunger > 85 || a.thirst > 85 || a.energy < 18) && !W.raid) { ac.phase = P.z ? 'descend' : 'end'; ac.t = 0; if (P.z) a.hidden = true; else endAct(a); }
+  if (((ac.t > ac.dur && W.archers.filter(o => o.act && o.act.type === 'guard').length > 2) || (!nightTime() && ac.t > 30 && ((a.hunger > 85 && (a.meat > 0 || W.food > 0 || W.meals > 0)) || a.thirst > 93)) || a.energy < 18) && !W.raid) { ac.phase = P.z ? 'descend' : 'end'; ac.t = 0; if (P.z) a.hidden = true; else endAct(a); }
 }
 function updateCPatrol(a, ac, dt) {
   if (!ac.route) { ac.route = castleRoute(); ac.i = 0; }
