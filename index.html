@@ -1836,7 +1836,20 @@ function partnerFor(a) {
   for (const b of W.archers) { if (b === a || b.social > 85 || busy(b)) continue; const d = dist(a, b); if (d < bd) { bd = d; best = b; } }
   return best;
 }
-const activeFire = () => W.fires.find(f => f.life > 12 && !f.night && (farFromTroll(f) || indoors(f)));
+const FIRE_MAX = 4;                                     // a campfire seats four; the next men light their own
+const fireCrowd = f => W.archers.filter(o => o.act && o.act.fire === f).length;
+const activeFire = () => W.fires.find(f => f.life > 12 && !f.night && fireCrowd(f) < FIRE_MAX && (farFromTroll(f) || indoors(f)));
+function NF() {                                         // the night camp that still has room; a full one is closed and the next group starts another
+  const f = W.nightFire; if (!f) return null;
+  if (fireCrowd(f) >= FIRE_MAX) { (W.nightFull = W.nightFull || []).push(f); W.nightFire = null; W.nightClaim = null; W.nightBuilder = null; return null; }
+  return f;
+}
+function nightSpot(a) {                                 // a place for the next night camp, clear of the camps already burning
+  const full = W.nightFull || []; let p = null;
+  for (let i = 0; i < 10; i++) { p = campSpot(a, true); if (full.every(f => dist(f, p) >= 3.5)) return p; }
+  const f = full[full.length - 1]; if (f) for (const [dx, dy] of [[4.5, 1], [-4.5, 1], [3, 3.5], [-3, 3.5], [0, 5], [5, -2]]) { const q = dryFireSpot({ x: f.x + dx, y: f.y + dy }, 3); if (q && full.every(o => dist(o, q) >= 3)) return q; }
+  return p;
+}
 function decide(a) {
   if (nightTime()) return a.king ? 'ksleep' : 'night';   // the king never sleeps outside: he beds down in the castle
   const o = [['patrol', .3 + Math.random() * .05]];
@@ -2000,7 +2013,8 @@ function start(a, type) {
       else { act.dest = campSpot(a, false); log(`${a.name} heads off to make camp ${place(act.dest)}.`); }
     }
   }
-  if (type === 'join') { act.fire = activeFire(); act.dest = seat(act.fire, a); log(`${a.name} joins the others at the campfire.`); }
+  if (type === 'join') { act.fire = activeFire(); if (!act.fire) return start(a, 'camp');   // that fire filled up meanwhile: he makes his own
+    act.dest = seat(act.fire, a); log(`${a.name} joins the others at the campfire.`); }
   if (type === 'swim') {
     const s = nearestShore(a, true); act.dest = s; act.shore = s; act.len = rnd(14, 22);
     const buddy = W.archers.find(b => b !== a && !busy(b) && b.energy > 45 && b.swimCD < 60 && dist(a, b) < 12);
@@ -2051,9 +2065,9 @@ function start(a, type) {
     log(`Captain ${a.name} calls the company to drill ${place(c)}.`); say(a, 'Company, form up!', 2.4, true);
   }
   if (type === 'night') {
-    if (W.nightFire) { act.fire = W.nightFire; act.dest = seat(W.nightFire, a); }
+    const nf = NF(); if (nf) { act.fire = nf; act.dest = seat(nf, a); }
     else if (W.nightClaim) { act.dest = spotNear(W.nightClaim, 1.1); }
-    else { act.builder = true; act.dest = campSpot(a, true); W.nightClaim = act.dest; W.nightBuilder = a; log(indoors(act.dest) ? `With a troll about, ${a.name} sets the night camp inside the castle.` : `${a.name} picks a spot for the night camp ${place(act.dest)}.`); }
+    else { act.builder = true; act.dest = nightSpot(a); W.nightClaim = act.dest; W.nightBuilder = a; log((W.nightFull || []).length ? `The fire is full: ${a.name} picks a spot for another camp ${place(act.dest)}.` : `${a.name} picks a spot for the night camp ${place(act.dest)}.`); }
   }
 }
 function dialogue(a, b) {
@@ -2171,8 +2185,8 @@ function updateArcher(a, dt) {
   ac.t += dt;
   if (['camp', 'join'].includes(ac.type) && ['linger', 'wait', 'sleep'].includes(ac.phase) && a.thirst > 85 && !a.waterskin) { endAct(a); return; }
   if (ac.phase === 'go' && ac.t > 45 && !['night', 'aid', 'march', 'escort', 'guard', 'bind', 'tax', 'throne', 'dine', 'kcook', 'settable', 'fetch', 'stock', 'getspear', 'kstroll', 'korder', 'ksleep', 'kguard', 'kcr', 'lurk', 'farm', 'attend', 'portal', 'forage', 'fish', 'ranch', 'tend', 'cavelook', 'cavemeet', 'dungeon', 'caverescue'].includes(ac.type)) { endAct(a); return; }   // long walks with their own time limits are exempt
-  if (ac.type === 'night' && ac.phase === 'go' && ac.t > 40 && ac.builder && !W.nightFire) { ac.phase = 'build'; ac.t = 0; }
-  else if (ac.type === 'night' && ac.phase === 'go' && ac.t > 40 && ac.fire) { ac.phase = 'sit'; ac.t = 0; ac.sitLen = rnd(30, 55); }
+  if (ac.type === 'night' && ac.phase === 'go' && ac.t > 40 && ac.builder && !NF()) { ac.phase = 'build'; ac.t = 0; }
+  else if (ac.type === 'night' && ac.phase === 'go' && ac.t > 40 && ac.fire && (dist(a, ac.fire) < 2.5 || ac.t > 150)) { if (dist(a, ac.fire) >= 2.5) ac.fire = null; ac.phase = 'sit'; ac.t = 0; ac.sitLen = rnd(30, 55); }   // still far from the fire after a long walk: he beds down where he is
   switch (ac.type) {
     case 'patrol':
       if (ac.phase === 'go') { if (moveTo(a, ac.dest.x, ac.dest.y, .9, dt)) { ac.phase = 'look'; ac.t = 0; scan(a); say(a, pick(['All clear.', 'Hmm…', 'Nothing here.'])); } }
@@ -2655,18 +2669,18 @@ const lastAwake = (a, fire) => { const m = campMates(a, fire); return m.length >
 function campGuard(a, ac) { if (!ac.guarding) { ac.guarding = true; say(a, pick(['Sleep. I will keep watch.', 'Someone has to stay awake.', "I'll guard the fire."]), 2.4, true); log(`${a.name} stays awake to guard the others asleep by the fire.`); } }
 function updateNight(a, ac, dt) {
   if (ac.phase === 'go') {
-    if (!ac.builder && !ac.fire && W.nightFire) { ac.fire = W.nightFire; ac.dest = seat(ac.fire, a); }
+    if (!ac.builder && !ac.fire && NF()) { ac.fire = NF(); ac.dest = seat(ac.fire, a); }
     if (moveTo(a, ac.dest.x, ac.dest.y, .95, dt)) {
-      if (ac.builder && !W.nightFire) { ac.phase = 'build'; ac.t = 0; }
-      else if (W.nightFire && !ac.fire) { ac.builder = false; ac.fire = W.nightFire; ac.dest = seat(ac.fire, a); }
+      if (ac.builder && !NF()) { ac.phase = 'build'; ac.t = 0; }
+      else if (NF() && !ac.fire) { ac.builder = false; ac.fire = NF(); ac.dest = seat(ac.fire, a); }
       else if (!ac.fire) { ac.phase = 'waitfire'; }
       else { ac.phase = 'sit'; ac.t = 0; ac.sitLen = rnd(30, 55); }
     }
     return;
   }
-  if (ac.phase === 'waitfire') { if (W.nightFire) { ac.fire = W.nightFire; ac.dest = seat(ac.fire, a); ac.phase = 'go'; } else if (!W.nightClaim || !(W.nightBuilder && W.nightBuilder.act && W.nightBuilder.act.type === 'night' && W.nightBuilder.act.builder)) { ac.builder = true; ac.phase = 'go'; ac.dest = campSpot(a, true); W.nightClaim = ac.dest; W.nightBuilder = a; } return; }
+  if (ac.phase === 'waitfire') { if (NF()) { ac.fire = NF(); ac.dest = seat(ac.fire, a); ac.phase = 'go'; } else if (!W.nightClaim || !(W.nightBuilder && W.nightBuilder.act && W.nightBuilder.act.type === 'night' && W.nightBuilder.act.builder)) { ac.builder = true; ac.phase = 'go'; ac.dest = nightSpot(a); W.nightClaim = ac.dest; W.nightBuilder = a; if ((W.nightFull || []).length) say(a, pick(['That fire is full. We make our own.', 'No room there. Over here, lads!']), 2.6, true); } return; }
   if (ac.phase === 'build') {
-    if (W.nightFire) { ac.builder = false; ac.fire = W.nightFire; ac.dest = seat(ac.fire, a); ac.phase = 'go'; return; }
+    if (NF()) { ac.builder = false; ac.fire = NF(); ac.dest = seat(ac.fire, a); ac.phase = 'go'; return; }
     if (ac.t > 2.5) {
       const fp = fireSpot(a);
       if (!fp) {
@@ -2684,6 +2698,7 @@ function updateNight(a, ac, dt) {
     return;
   }
   if (!ac.fire) { ac.phase = 'sleep'; return; }            // a cold camp: just sleep
+  if (dist(a, ac.fire) > 3) { if ((ac.far = (ac.far || 0) + 1) > 2) { ac.fire = null; ac.phase = 'sleep'; return; } ac.phase = 'go'; ac.dest = seat(ac.fire, a); ac.t = 0; return; }   // not at his fire yet: walk the rest of the way, or give up and sleep cold
   if (ac.phase === 'guard') {                             // on his feet by the fire, looking out into the dark
     a.moving = false;
     if ((ac.lookT -= dt) <= 0) { ac.lookT = rnd(3, 7); const an = Math.random() * 6.283; face(a, Math.cos(an), Math.sin(an), true); if (Math.random() < .12) say(a, pick(['All quiet.', 'Nothing stirs.', 'Stay sharp…', 'Sleep well, lads.']), 2, true); }
@@ -2698,6 +2713,12 @@ function updateNight(a, ac, dt) {
     return;
   }
   face(a, ac.fire.x - a.x, ac.fire.y - a.y, true);
+  if (ac.phase === 'sleep') {                             // the watch walked off? the most rested sleeper gets up
+    if ((ac.chkT = (ac.chkT || rnd(2, 5)) - dt) > 0) return; ac.chkT = 4;
+    const mates = campMates(a, ac.fire);
+    if (mates.length && mates.every(o => o.act.phase === 'sleep') && !mates.some(o => o.energy > a.energy || (o.energy === a.energy && W.archers.indexOf(o) < W.archers.indexOf(a)))) { ac.phase = 'guard'; ac.t = 0; ac.shift = rnd(100, 150); ac.lookT = 1; if (ac.fire === W.nightFire) W.watch = a; say(a, 'No one on watch? I will take it.', 2.4, true); log(`${a.name} wakes to find the camp unguarded and takes the watch.`); }
+    return;
+  }
   if (ac.phase === 'sit') {
     if (a.meat > 0 && a.hunger > 25 && !ac.cooked) { ac.phase = 'cook'; ac.t = 0; return; }
     const mates = campMates(a, ac.fire);
@@ -4781,7 +4802,7 @@ function updateDayNight() {
       for (const a of ng) { if (a.king && rooms('kcr').length) { a.act = { type: 'kcr', phase: 'go', t: 0 }; continue; } if (a.act.type === 'guard') { a.z = 0; a.hidden = false; const g = a.act.ground; if (g) { a.x = g.x; a.y = g.y; } } endAct(a); } W.kWall = false; }
     { addXP(20); critDay(); if (W.hanged) W.hanged = W.hanged.filter(h => h.until > simTime); W.stash.gold += DAY_GOLD; const S = stashPos(); W.floaters.push({ x: S.x, y: S.y, z: 16 + S.z, text: `+${DAY_GOLD}g`, t: 0 }); log(`A new day: +${DAY_GOLD}g for the stash.`); saveGame(); }
     log(`Dawn of day ${dayNum(simTime) + 1}. The camp wakes and stretches.`);
-    const nf = W.nightFire;
+    const nf = W.nightFire || (W.nightFull || [])[0];
     const campers = W.archers.filter(a => a.act && a.act.type === 'night');
     campers.forEach((a, i) => {                       // the camp prays together at dawn
       endAct(a); a.act = { type: 'pray', phase: 'kneel', t: 0, len: 7, group: true };
@@ -4790,7 +4811,7 @@ function updateDayNight() {
       else a.pendingLine = { text: pick(['Thank you, CHI.', 'CHI, guide us today.', 'We live another day, CHI.']), t: 2.6 + i * .8 };
     });
     if (campers.length > 1) log('The archers kneel together at dawn and pray to CHI.');
-    if (nf) { nf.life = 30; nf.night = false; } W.nightFire = null; W.nightClaim = null; W.nightBuilder = null;
+    for (const f of [nf, W.nightFire, ...(W.nightFull || [])]) if (f) { f.life = 30; f.night = false; } W.nightFull = []; W.nightFire = null; W.nightClaim = null; W.nightBuilder = null;
   }
 }
 
