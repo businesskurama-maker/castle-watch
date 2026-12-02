@@ -1907,15 +1907,20 @@ function dryNear(p, r = 1.1) {
   for (const rr of [r * .5, r]) for (let k = 0; k < 10; k++) { const x = p.x + Math.cos(k / 10 * 6.283) * rr, y = p.y + Math.sin(k / 10 * 6.283) * rr; if (isWater(x, y) || terrainAt(x, y) === 'bridge') return false; }
   return true;
 }
-function fireSpot(a) {                                  // where to set the fire: dry, walkable, next to the builder
-  for (const [dx, dy] of [[.5, -.4], [.45, .35], [-.5, .4], [-.45, -.35], [.7, 0], [0, .7], [-.7, 0], [0, -.7]]) { const p = { x: a.x + dx, y: a.y + dy }; if (walkable(p.x, p.y) && dryNear(p, .9)) return p; }
+let CASTLE_BOX = null, CASTLE_SIG = -1;
+function inCastle(p) {                                  // on the castle's own ground: its floors, walls and the yard they enclose
+  if (BUILD.size !== CASTLE_SIG) { CASTLE_SIG = BUILD.size; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const k of BUILD.keys()) { const [L, x, y] = k.split(',').map(Number); if (L !== 0) continue; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } CASTLE_BOX = x1 >= x0 ? [x0, y0, x1 + 1, y1 + 1] : null; }
+  const B = CASTLE_BOX; return !!B && p.x >= B[0] - .3 && p.x <= B[2] + .3 && p.y >= B[1] - .3 && p.y <= B[3] + .3;
+}
+function fireSpot(a) {                                  // where to set the fire: dry, walkable, next to the builder, and never inside the castle
+  for (const [dx, dy] of [[.5, -.4], [.45, .35], [-.5, .4], [-.45, -.35], [.7, 0], [0, .7], [-.7, 0], [0, -.7]]) { const p = { x: a.x + dx, y: a.y + dy }; if (walkable(p.x, p.y) && dryNear(p, .9) && !inCastle(p)) return p; }
   return null;
 }
 // nearest reachable dry spot around p where a fire can be lit (never in or right beside water)
 function dryFireSpot(p, maxR = 9) {
   for (let r = .5; r <= maxR; r += .5) for (let k = 0; k < 16; k++) {
     const q = { x: p.x + Math.cos(k / 16 * 6.283 + r) * r, y: p.y + Math.sin(k / 16 * 6.283 + r) * r };
-    if (!walkable(q.x, q.y) || !dryNear(q, 1.3)) continue;
+    if (!walkable(q.x, q.y) || !dryNear(q, 1.3) || inCastle(q)) continue;
     const path = findPath(p.x, p.y, q.x, q.y); if (path.length && dist(path[path.length - 1], q) < .6) return q;
   }
   return null;
@@ -1923,7 +1928,7 @@ function dryFireSpot(p, maxR = 9) {
 function glade(region, near) {
   for (let i = 0; i < 80; i++) {
     const p = near ? spotNear(near, 2.2) : spotIn(region);
-    if (TREES.some(t => dist(t, p) < 1.25) || lakeN(p.x, p.y) < 1.6 || riverD(p.x, p.y) < .9 || p.y < 11.8 || !dryNear(p, 1.3)) continue;
+    if (TREES.some(t => dist(t, p) < 1.25) || lakeN(p.x, p.y) < 1.6 || riverD(p.x, p.y) < .9 || p.y < 11.8 || !dryNear(p, 1.3) || inCastle(p)) continue;
     if (!walkable(p.x + .5, p.y - .4) && !walkable(p.x + .45, p.y + .35)) continue;
     return p;
   }
@@ -1939,7 +1944,7 @@ function campSpot(a, night) {
 function campSpot0(a, night) {
   const r = Math.random(), inWoods = a.y > 17;
   let p = null;
-  if (night && W.troll) { const home = rescueDest(a); if (home.name === 'the castle') { const dry = dryNear(home.p, 1.3) ? home.p : dryFireSpot(home.p, 5); if (dry) return dry; } }   // shelter inside the walls, on dry ground
+  if (night && W.troll) { const home = rescueDest(a); if (home.name === 'the castle') { const dry = dryNear(home.p, 1.3) && !inCastle(home.p) ? home.p : dryFireSpot(home.p, 9); if (dry) return dry; } }   // shelter inside the walls, on dry ground
   if (night) {
     if (r < .4) p = spotNear({ x: HX + 7.6, y: 14.4 }, .8);
     else if (r < .7) p = inWoods ? glade(null, a) : glade('forest');
@@ -2394,7 +2399,7 @@ function updateLurk(a, ac, dt) {                        // the loner: off to the
   if (ac.phase === 'go') {
     if (moveTo(a, ac.spot.x, ac.spot.y, 1, dt) || dist(a, ac.spot) < .4 || ac.t > 90) {
       ac.phase = 'sit'; ac.t = 0;
-      if (ac.wantFire) { const f = { x: a.x + .55, y: a.y + .3, life: ac.dur + 3, night: false, cook: null, t: 0, chatT: 1e9 }; if (walkable(f.x, f.y) && !isWater(f.x, f.y)) { W.fires.push(f); ac.fire = f; if (Math.random() < .5) log(`${ROLE[a.unit]} ${a.name} lights a small fire of his own ${place(f)} and sits alone.`); } }
+      if (ac.wantFire) { const f = { x: a.x + .55, y: a.y + .3, life: ac.dur + 3, night: false, cook: null, t: 0, chatT: 1e9 }; if (walkable(f.x, f.y) && !isWater(f.x, f.y) && !inCastle(f)) { W.fires.push(f); ac.fire = f; if (Math.random() < .5) log(`${ROLE[a.unit]} ${a.name} lights a small fire of his own ${place(f)} and sits alone.`); } }
     }
     return;
   }
@@ -2590,7 +2595,7 @@ function updateCamp(a, ac, dt) {
   } else if (ac.phase === 'build') {
     if (ac.t > 2.4) {
       const fp = fireSpot(a);
-      if (!fp) { ac.wet = (ac.wet || 0) + 1; ac.phase = 'go'; ac.dest = dryFireSpot(a) || glade(null, a) || glade('meadow') || spotNear(a, 3); ac.t = 0; if (ac.wet > 3) { endAct(a); return; } if (Math.random() < .5) say(a, 'Too wet here for a fire.', 2); return; }
+      if (!fp) { ac.wet = (ac.wet || 0) + 1; ac.phase = 'go'; ac.dest = dryFireSpot(a) || glade(null, a) || glade('meadow') || spotNear(a, 3); ac.t = 0; if (ac.wet > 3) { endAct(a); return; } if (inCastle(a)) say(a, 'No fires inside the castle.', 2, true); else if (Math.random() < .5) say(a, 'Too wet here for a fire.', 2); return; }
       let f = { x: fp.x, y: fp.y, life: rnd(80, 110), cook: a, t: 0, chatT: 6 };
       W.fires.push(f); ac.fire = f; ac.phase = 'cook'; ac.t = 0;
       log(`${a.name} lights a campfire ${place(f)} and starts cooking.`);
@@ -2661,7 +2666,7 @@ function updateNight(a, ac, dt) {
       if (!fp) {
         ac.wet = (ac.wet || 0) + 1;
         const dry = ac.wet <= 3 && dryFireSpot(a);
-        if (dry) { ac.phase = 'go'; ac.dest = dry; W.nightClaim = dry; ac.t = 0; if (ac.wet === 1) say(a, 'Too wet here. Further on!', 2, true); return; }
+        if (dry) { ac.phase = 'go'; ac.dest = dry; W.nightClaim = dry; ac.t = 0; if (ac.wet === 1) say(a, inCastle(a) ? 'Not inside the castle. Outside, lads!' : 'Too wet here. Further on!', 2, true); return; }
         // nowhere dry nearby: camp without a fire instead of wandering forever
         W.nightClaim = null; W.nightBuilder = null; log(`${a.name} finds no dry ground for a fire and the men sleep without one tonight.`); say(a, 'No fire tonight, lads.', 2, true);
         ac.builder = false; ac.phase = 'sleep'; ac.t = 0; return;
