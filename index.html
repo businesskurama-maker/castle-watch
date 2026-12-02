@@ -1844,10 +1844,18 @@ function NF() {                                         // the night camp that s
   if (fireCrowd(f) >= FIRE_MAX) { (W.nightFull = W.nightFull || []).push(f); W.nightFire = null; W.nightClaim = null; W.nightBuilder = null; return null; }
   return f;
 }
+function campBeside(fire, others) {                     // a dry, reachable spot 3 to 7 tiles from a full fire, clear of every other fire
+  for (let r = 3.2; r <= 7; r += .6) for (let k = 0; k < 16; k++) {
+    const an = k / 16 * 6.283 + r * 1.7, q = { x: fire.x + Math.cos(an) * r, y: fire.y + Math.sin(an) * r * .8 };
+    if (q.x < 1 || q.y < 1 || q.x > GX - 1 || q.y > GY - 1 || !walkable(q.x, q.y) || !dryNear(q, 1.3) || inCastle(q) || !farFromTroll(q) || others.some(o => dist(o, q) < 3) || W.fires.some(o => o.life > 0 && dist(o, q) < 3)) continue;
+    const path = findPath(fire.x, fire.y, q.x, q.y); if (path.length && dist(path[path.length - 1], q) < .6) return q;
+  }
+  return null;
+}
 function nightSpot(a) {                                 // a place for the next night camp, clear of the camps already burning
   const full = W.nightFull || []; let p = null;
+  if (full.length) { const q = campBeside(full[0], full); if (q) return q; }   // the next group settles a few steps from the first fire
   for (let i = 0; i < 10; i++) { p = campSpot(a, true); if (full.every(f => dist(f, p) >= 3.5)) return p; }
-  const f = full[full.length - 1]; if (f) for (const [dx, dy] of [[4.5, 1], [-4.5, 1], [3, 3.5], [-3, 3.5], [0, 5], [5, -2]]) { const q = dryFireSpot({ x: f.x + dx, y: f.y + dy }, 3); if (q && full.every(o => dist(o, q) >= 3)) return q; }
   return p;
 }
 function decide(a) {
@@ -2010,7 +2018,8 @@ function start(a, type) {
     else {
       const maker = W.archers.find(o => o !== a && o.act && o.act.type === 'camp' && !o.act.fire && o.act.dest);
       if (maker) { act.waitFor = maker; act.dest = spotNear(maker.act.dest, 1); log(`${a.name} follows ${maker.name} to make camp together.`); }
-      else { act.dest = campSpot(a, false); log(`${a.name} heads off to make camp ${place(act.dest)}.`); }
+      else { const fullF = W.fires.filter(f => f.life > 12 && !f.night && fireCrowd(f) >= FIRE_MAX && dist(a, f) < 16).sort((p, q) => dist(a, p) - dist(a, q))[0], near = fullF && campBeside(fullF, []);
+        if (near) { act.dest = near; log(`The campfire is full: ${a.name} makes another camp a few steps away.`); } else { act.dest = campSpot(a, false); log(`${a.name} heads off to make camp ${place(act.dest)}.`); } }
     }
   }
   if (type === 'join') { act.fire = activeFire(); if (!act.fire) return start(a, 'camp');   // that fire filled up meanwhile: he makes his own
