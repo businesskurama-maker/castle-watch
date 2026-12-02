@@ -4811,6 +4811,10 @@ function updateArrows(dt) {
 function updateFires(dt) {
   for (const f of W.fires) {
     f.life -= dt; f.t += dt;
+    if (f.life > 8 && fireCrowd(f) === 0 && !(W.nightBuilder && W.nightFire === f)) {   // nobody tends it: an abandoned fire burns low and goes out
+      f.lone = (f.lone || 0) + dt;
+      if (f.lone > 12) { f.fade = Math.min(1, (f.lone - 12) / 12); if (f.fade >= 1) { f.life = 8; f.night = false; if (W.nightFire === f) { W.nightFire = null; W.nightClaim = null; W.nightBuilder = null; } if (W.nightFull) W.nightFull = W.nightFull.filter(o => o !== f); if (Math.random() < .5) log(`An abandoned campfire ${place(f)} burns down to embers.`); } }
+    } else if (f.life > 8) { f.lone = 0; f.fade = Math.max(0, (f.fade || 0) - dt * .5); }   // men are back: it is fed and flares up again
     if (f.life > 4 && Math.random() < 6 * dt) W.smoke.push({ x: f.x + rnd(-.05, .05), y: f.y, z: 6, t: 0, life: rnd(1.6, 2.8) });
     if ((f.chatT -= dt) <= 0) {                        // campfire conversation
       f.chatT = rnd(7, 11);
@@ -5006,7 +5010,7 @@ function drawFire(f) {
   for (const [dx, dy] of [[-5, 0], [-4, 2], [-1, 3], [2, 3], [5, 1], [5, -1], [3, -2], [-2, -2]]) { plot(cx + dx, cy + dy, 128, 124, 118, b + .01); plot(cx + dx + 1, cy + dy, 96, 92, 88, b + .01); }
   for (let i = -3; i <= 3; i++) { plot(cx + i, cy, 112, 72, 40, b + .02); plot(cx + i, cy - 1 + (i > 0 ? 1 : 0), 84, 52, 30, b + .02); }
   if (f.life > 8) {
-    const fl = Math.floor(f.t * 10) % 3, hs = [6, 7, 5][fl] + (f.night ? 2 : 0);
+    const fl = Math.floor(f.t * 10) % 3, hs = Math.max(1, Math.round(([6, 7, 5][fl] + (f.night ? 2 : 0)) * (1 - .8 * (f.fade || 0))));   // a dying fire shrinks
     for (let up = 1; up <= hs; up++) {
       const w = Math.max(0, Math.round(2.6 * (1 - up / (hs + 1)) + .4));
       for (let dx = -w; dx <= w; dx++) {
@@ -5077,7 +5081,7 @@ function applyNight(dk) {
   for (const i of WINDOWS) { const g0 = COMP[i], g1 = COMP[i + 1], g2 = COMP[i + 2]; if (!((g0 === 70 && g1 === 92 && g2 === 124) || (g0 === 50 && g1 === 66 && g2 === 92))) continue;   // a wall or roof built in front hides the pane: no stray light
     d[i] = d[i] + (255 - d[i]) * dk * .9; d[i + 1] = d[i + 1] + (200 - d[i + 1]) * dk * .9; d[i + 2] = d[i + 2] + (96 - d[i + 2]) * dk * .9; }
   const lights = WORLD.torches.map(([x, y]) => [...scr(x, y, 19), 30, .9]);
-  for (const f of W.fires) if (f.life > 8) lights.push([...scr(f.x, f.y, 6), f.night ? 66 : 50, 1.15]);
+  for (const f of W.fires) if (f.life > 8) lights.push([...scr(f.x, f.y, 6), (f.night ? 66 : 50) * (1 - .7 * (f.fade || 0)), 1.15 * (1 - .6 * (f.fade || 0))]);
   for (const [lx, ly, R, I] of lights) {
     for (let y = Math.max(y0, ly - R); y < Math.min(y1, ly + R); y++) for (let x = Math.max(x0, lx - R); x < Math.min(x1, lx + R); x++) {
       const i = (y * S + x) * 4; if (!d[i + 3]) continue;
