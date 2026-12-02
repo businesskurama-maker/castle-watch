@@ -1,4 +1,4 @@
-const CACHE = 'castle-watch-r31';
+const CACHE = 'castle-watch-r32';
 const ASSETS = ['./', './index.html', './scene.png', './depth.png', './manifest.json', './icon-192.png', './icon-512.png', './logo.png'];
 
 self.addEventListener('install', e => {
