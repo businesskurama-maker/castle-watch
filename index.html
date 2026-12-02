@@ -1258,9 +1258,9 @@ function kingFrame(e) {
   return frame('king' + (atk ? 'A' : back ? 'B' : 'F') + i, (atk ? KING.atk : back ? KING.back : KING.front).concat(KING_STEPS[i].map(pad)), e.fx < 0, KING_PAL);
 }
 function crownKing() {
-  let L = leader(); if (!L) return;
-  const NOKING = ['commander', 'farmer', 'hunter', 'assassin', 'mage', 'wizard'];   // specialists keep their trade; the crown goes to a fighting man
-  if (NOKING.includes(L.unit)) L = W.archers.filter(a => !NOKING.includes(a.unit) && standing(a)).sort((p, q) => (q.brave + q.disc + q.gold * .02) - (p.brave + p.disc + p.gold * .02))[0] || L;   // the commander stays with the troops
+  const NOKING = ['commander', 'farmer', 'hunter', 'assassin', 'mage', 'wizard'];   // specialists keep their trade when a fighting man is free to wear the crown
+  const active = W.archers.filter(a => standing(a) && !a.hidden && !(a.act && (a.act.phase === 'sleep' || ['down', 'recover', 'captive', 'dungeon'].includes(a.act.type))));   // any man up and about may be chosen
+  const pool = active.filter(a => !NOKING.includes(a.unit)), L = pick(pool.length ? pool : active); if (!L) return;
   W.king = L; L.king = true; L.job = null; L.unit = 'sword'; L.noSpear = false; L.spearAt = null;   // the king puts away bow or spear and takes up the great sword
   log(`👑 The men gather and choose ${L.name} as their KING! A red cape and a crown for ${L.name}, and a throne beside the castle stash.`);
   say(L, 'I will guard our people and our gold.', 3, true);
@@ -5375,7 +5375,7 @@ function step(dt) {
   updateArrows(dt); updateFires(dt); updateSearchParty(dt);
   leaderPlan(dt); trollTactics(); leaderTemper(dt); commanderTick(dt); updateSacks(dt); updateBandits(dt); kingNight(dt); kingCare(dt); magicTick(dt);
   if ((W.jobT = (W.jobT || 2) - dt) <= 0) { W.jobT = 5; assignJobs(); }
-  if (!W.king && (W.age += dt) >= 300) crownKing();
+  if (!W.king && (W.age += dt) >= 30) crownKing();   // a new company picks its king in the first half minute
   if ((missT -= dt) <= 0) { updateSeen(); checkMissing(); assignRescuers(); checkCaptain(); for (const a of W.archers) moodClock(a); missT = 1; }
   if (W.trollPending && (W.trollPending.t -= dt) <= 0) spawnTroll();
   if (W.troll && nightTime() && W.nightFire && !indoors(W.nightFire) && !farFromTroll(W.nightFire)) {   // too close to the troll: move the camp
