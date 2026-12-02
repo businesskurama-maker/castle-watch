@@ -1139,7 +1139,14 @@ function newGame() {
   for (const a of W.archers) if (!walkable(a.x, a.y)) Object.assign(a, spotNear(a, 2));
   saveGame();
 }
-function saveGame() { if (!W || window.__cwLock) return; try { localStorage.setItem(GAME_KEY, JSON.stringify({ v: 1, gold: W.stash.gold, men: W.archers.map(a => ({ n: a.name, u: a.unit || null })), floors: W.floors, t: simTime, food: W.food, king: W.king ? W.king.name : null, tr: W.treasureCD, cv: W.caveDay | 0, cvs: (W.caves || []).map(c => [c.x, c.y]), xp: W.xp | 0, hang: W.hanged || [], pens: (W.pens || []).map(p => ({ t: p.type, x: p.x, y: p.y, n: p.n, d: p.d | 0 })) })); } catch (e) {} }
+function manSave(a) {                                   // where he stands and how he is, so a restart resumes instead of mustering everyone at the gate again
+  let p = a; const ac = a.act;
+  if (ac && ac.type === 'guard' && (a.z > 0 || a.hidden) && ac.ground) p = ac.ground;               // up on a wall: he resumes at the foot of it
+  else if (ac && ac.type === 'dungeon' && ac.phase === 'inside' && W.cave) p = caveMouth(W.cave);   // down in a cave: he resumes at its mouth
+  const r = v => Math.round(v * 100) / 100, n = v => Math.round(v);
+  return { n: a.name, u: a.unit || null, x: r(p.x), y: r(p.y), fx: a.fx < 0 ? -1 : 1, fy: a.fy < 0 ? -1 : 1, e: n(a.energy), h: n(a.hunger), t: n(a.thirst), s: n(a.social), hp: n(a.health), m: a.meat | 0, g: a.gold | 0, j: a.job || null };
+}
+function saveGame() { if (!W || window.__cwLock) return; try { localStorage.setItem(GAME_KEY, JSON.stringify({ v: 1, gold: W.stash.gold, men: W.archers.map(manSave), meals: W.meals | 0, pot: W.pot | 0, floors: W.floors, t: simTime, food: W.food, king: W.king ? W.king.name : null, tr: W.treasureCD, cv: W.caveDay | 0, cvs: (W.caves || []).map(c => [c.x, c.y]), xp: W.xp | 0, hang: W.hanged || [], pens: (W.pens || []).map(p => ({ t: p.type, x: p.x, y: p.y, n: p.n, d: p.d | 0 })) })); } catch (e) {} }
 function loadGame() { try { const o = JSON.parse(localStorage.getItem(GAME_KEY) || 'null'); return o && o.v === 1 && Array.isArray(o.men) ? o : null; } catch (e) { return null; } }
 let W, simTime = 0, selected = null, hovered = null, aidN = 0;
 function newArcher(name, x, y, energy, hunger, thirst, social, meat) {
@@ -1763,13 +1770,18 @@ function spawnHerd(n, at) {
   return herd;
 }
 function newWorld(save) {
-  const roster = save && save.men && save.men.length ? save.men.map(m => [m.n, m.u]) : STARTER;
+  const roster = save && save.men && save.men.length ? save.men.map(m => [m.n, m.u, m]) : STARTER;
   W = { archers: [],
         animals: [], arrows: [], fires: [], smoke: [], respawn: [], seen: {}, packs: [], marchCD: 50, floaters: [], captain: null, drillCD: 60, troll: null, trollPending: null, enemies: [], prisoners: [], raid: null, stash: { gold: save ? save.gold | 0 : START_GOLD }, floors: Object.assign({ '-1': false, 1: false, 2: false, 3: false }, save && save.floors), stashAt: null, food: save ? Math.min(FOOD_CAP, save.food | 0) : 0, meals: 0, pot: 0, sacks: [], chat: [], king: null, age: 0, bplan: null, raidCD: rnd(300, 600), search: null, nightFire: null, watch: null, dawnLogged: true, duskLogged: false };
-  roster.forEach(([n, u], i) => {
-    let p = { x: HX + 5.9 + (i % 5) * .85 + rnd(-.15, .15), y: 9.3 + Math.floor(i / 5) * .8 + rnd(-.15, .15) }; if (!walkable(p.x, p.y)) p = spotNear(p, 1.6);
-    const m = newArcher(n, p.x, p.y, rnd(70, 92), rnd(15, 40), rnd(15, 40), rnd(45, 70), 0); if (u) m.unit = u; W.archers.push(m);
+  roster.forEach(([n, u, sv], i) => {
+    const here = sv && typeof sv.x === 'number' && typeof sv.y === 'number' && sv.x > 0 && sv.y > 0 && sv.x < GX && sv.y < GY;   // a saved man comes back exactly where he stood
+    let p = here ? { x: sv.x, y: sv.y } : { x: HX + 5.9 + (i % 5) * .85 + rnd(-.15, .15), y: 9.3 + Math.floor(i / 5) * .8 + rnd(-.15, .15) }; if (!walkable(p.x, p.y)) p = spotNear(p, here ? 3 : 1.6) || p;
+    const num = (v, d) => typeof v === 'number' && isFinite(v) ? v : d;
+    const m = here ? newArcher(n, p.x, p.y, num(sv.e, 80), num(sv.h, 25), num(sv.t, 25), num(sv.s, 55), num(sv.m, 0) | 0) : newArcher(n, p.x, p.y, rnd(70, 92), rnd(15, 40), rnd(15, 40), rnd(45, 70), 0);
+    if (here) { m.health = Math.max(5, Math.min(100, num(sv.hp, 100))); m.gold = num(sv.g, 0) | 0; m.fx = sv.fx < 0 ? -1 : 1; m.fy = sv.fy < 0 ? -1 : 1; if (sv.j) m.job = sv.j; }
+    if (u) m.unit = u; W.archers.push(m);
   });
+  if (save) { W.meals = Math.max(0, save.meals | 0); W.pot = Math.max(0, save.pot | 0); }
   spawnHerd(3, { x: HX + 12.4, y: 21.5 }); spawnHerd(2, { x: HX + 9.5, y: 30.5 }); spawnHerd(1, { x: HX + 11.6, y: 15.2 }); spawnHerd(3, { x: 14, y: 18 }); spawnHerd(2, { x: 12, y: 31 });   // more game on the wide western land
   W.animals.push(newAnimal('boar', HX + 12.6, 31.8));
   spawnPack(4, { x: 15, y: 33 });
