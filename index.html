@@ -150,7 +150,7 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
 .shopx .li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 4px;border-top:1px solid rgba(255,255,255,.1);font-size:13.5px;color:var(--stone)}.shopx .li b{color:var(--ink)}.shopx .li .sp{flex:1}.shopx .li button{min-height:36px;font-size:14px;padding:4px 10px}
 .st-pending{color:var(--gold2)}.st-approved{color:var(--ok)}.st-rejected{color:#ff8a80}
 #menu .wb{grid-template-columns:1fr 1fr}
-#caveBar{position:absolute;left:50%;bottom:46px;transform:translateX(-50%);width:min(94%,820px);z-index:25;border:3px solid #e2572b;border-radius:999px;background:#0c0a14;overflow:hidden;box-shadow:0 4px 0 #080c1a,0 0 0 2px #080c1a}#caveCv{display:block;width:100%;height:auto;image-rendering:pixelated}#caveX{position:absolute;right:22px;top:6px;width:30px;height:30px;border-radius:50%;border:2px solid #e2572b;background:#1a1626;color:#fff;font-size:18px;line-height:1;cursor:pointer}
+#caveBar{position:absolute;left:50%;bottom:46px;transform:translateX(-50%);width:min(94%,820px);z-index:25;border:2px solid var(--edge);border-radius:10px;background:var(--panel);overflow:hidden;box-shadow:0 3px 0 #080c1a,inset 0 1px 0 rgba(255,255,255,.08);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}#caveCv{display:block;width:100%;height:auto;image-rendering:pixelated}#caveX{position:absolute;right:6px;top:5px;width:26px;height:24px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#e9e2c8;font-size:16px;line-height:1;cursor:pointer}#caveX:hover{background:rgba(255,255,255,.14)}
 #specBar{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;padding:6px 8px 6px 16px;border-color:#6d120c;background:linear-gradient(#e2473c,#8f1d15);color:#fff;font-size:15px;white-space:nowrap}#specBar .big{min-height:36px;font-size:14px;padding:2px 14px}
 .spec .hud.tr,.spec .hud.tl,.spec #myBadge{display:none!important}
 #myBadge{position:absolute;top:66px;right:8px;z-index:6;display:grid;justify-items:center;gap:1px;background:rgba(17,23,46,.72);border:2px solid var(--goldD);border-radius:10px;padding:4px 6px 3px;cursor:pointer;max-width:96px}#myBadge img{image-rendering:pixelated;display:block}#myBadge #myLv{position:absolute;top:-8px;left:-8px;background:linear-gradient(#ffd96b,#f5b83d);color:#3a2606;border:2px solid #7a5210;border-radius:10px;font-size:11.5px;line-height:1;padding:3px 6px}
@@ -3994,16 +3994,26 @@ function drawActor(g, get, x, fy, sc, a, t, dir) {
   if (rot) { g.translate(0, -c.width * sc * .25 * rot); g.rotate(-dir * rot * Math.PI / 2); }
   g.scale(flip ? -sc : sc, sc); g.drawImage(c, -c.width / 2, -c.height); g.restore();
 }
+let CAVE_BG = null;
+function caveBack(Wd, Hh, FY) {                         // painted once: rock wall, hanging stalactites, stalagmites and far tunnels
+  if (CAVE_BG) return CAVE_BG; const c = CAVE_BG = document.createElement('canvas'); c.width = Wd; c.height = Hh; const g = c.getContext('2d');
+  g.fillStyle = '#8a7a6a'; g.fillRect(0, 0, Wd, Hh);
+  for (let i = 0; i < 90; i++) { const x = hash2(i, 2, 31) * Wd, y = 32 + hash2(i, 5, 37) * (FY - 34), w = 26 + hash2(i, 9, 41) * 70, h = 10 + hash2(i, 4, 43) * 22; g.fillStyle = hash2(i, 8, 47) > .5 ? '#b9a78f' : '#5d5148'; g.beginPath(); g.ellipse(x, y, w / 2, h / 2, 0, 0, 6.3); g.fill(); }
+  g.fillStyle = '#1c1612'; for (let i = 0; i < 5; i++) { const x = 90 + i * (Wd - 180) / 4 + (hash2(i, 3, 53) - .5) * 60, w = 46 + hash2(i, 6, 59) * 40, h = 40 + hash2(i, 1, 61) * 26; g.beginPath(); g.moveTo(x - w / 2, FY); g.lineTo(x - w / 2, FY - h * .55); g.quadraticCurveTo(x, FY - h * 1.35, x + w / 2, FY - h * .55); g.lineTo(x + w / 2, FY); g.fill(); }
+  g.fillStyle = '#e8dcc6'; for (let x = 6, i = 0; x < Wd; i++) { const w = 10 + hash2(i, 7, 67) * 22, h = 12 + hash2(i, 2, 71) * 46; g.beginPath(); g.moveTo(x, 32); g.lineTo(x + w, 32); g.lineTo(x + w / 2, 32 + h); g.fill(); x += w + hash2(i, 5, 73) * 26; }
+  g.fillStyle = '#d6c8b0'; for (let x = 20, i = 0; x < Wd; i++) { const w = 12 + hash2(i, 3, 79) * 20, h = 8 + hash2(i, 9, 83) * 26; g.beginPath(); g.moveTo(x, FY); g.lineTo(x + w, FY); g.lineTo(x + w / 2, FY - h); g.fill(); x += w + 20 + hash2(i, 1, 89) * 60; }
+  return c;
+}
 function drawCaveBar() {
   const bar = $('caveBar'); if (bar.hidden) return; const C = W && W.cave; if (!C) { bar.hidden = true; return; }
   const cvs = $('caveCv'), g = cvs.getContext('2d'), Wd = cvs.width, Hh = cvs.height, FY = Hh - 16, t = performance.now() / 1000, n = C.stages.length;
   g.imageSmoothingEnabled = false; g.clearRect(0, 0, Wd, Hh);
-  const bg = g.createLinearGradient(0, 0, 0, Hh); bg.addColorStop(0, '#1a1626'); bg.addColorStop(1, '#0c0a14'); g.fillStyle = bg; g.fillRect(0, 0, Wd, Hh);
-  g.fillStyle = '#2a2433'; for (let i = 0; i < 40; i++) g.fillRect((hash2(i, 3, 1) * Wd) | 0, 30 + (hash2(i, 7, 2) * (FY - 40)) | 0, 3 + (hash2(i, 1, 4) * 5 | 0), 2);
-  g.fillStyle = '#3a3140'; g.fillRect(0, FY, Wd, 3); g.fillStyle = '#231d2b'; g.fillRect(0, FY + 3, Wd, Hh - FY);
-  const X = i => 190 + i * (Wd - 290) / Math.max(1, n - 1), stop = i => X(i) - (C.stages[i].t === 'boss' ? 96 : 80), raid = ['raid', 'won', 'failed', 'done'].includes(C.state);
-  g.fillStyle = '#5b4d63'; for (let i = 0; i < n; i++) { g.fillRect(X(i) - 3, FY + 8, 6, 3); if (i) g.fillRect(X(i - 1) + 6, FY + 9, X(i) - X(i - 1) - 12, 1); }
-  if (raid) { g.fillStyle = '#f6c040'; g.fillRect(70, FY + 9, Math.max(0, (C.state === 'raid' ? (C.ph === 'walk' ? (C.i ? X(C.i - 1) : 70) + (X(C.i) - (C.i ? X(C.i - 1) : 70)) * Math.min(1, C.pt / 3.2) : X(C.i)) : X(Math.min(C.i, n - 1))) - 70), 1); }
+  g.save(); g.globalAlpha = .1; g.drawImage(caveBack(Wd, Hh, FY), 0, 0); g.restore();   // a faint cave behind the action
+  g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(0, 0, Wd, 31); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(0, 31, Wd, 1);   // header strip
+  g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(0, FY, Wd, 1); g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(0, FY + 1, Wd, Hh - FY - 1);
+  const X = i => 170 + i * (Wd - 260) / Math.max(1, n - 1), stop = i => X(i) - (C.stages[i].t === 'boss' ? 96 : 80), raid = ['raid', 'won', 'failed', 'done'].includes(C.state);
+  g.fillStyle = 'rgba(255,255,255,.22)'; for (let i = 0; i < n; i++) { g.fillRect(X(i) - 3, FY + 8, 6, 3); if (i) g.fillRect(X(i - 1) + 6, FY + 9, X(i) - X(i - 1) - 12, 1); }
+  if (raid) { g.fillStyle = '#f6c040'; g.fillRect(24, FY + 9, Math.max(0, (C.state === 'raid' ? (C.ph === 'walk' ? (C.i ? X(C.i - 1) : 24) + (X(C.i) - (C.i ? X(C.i - 1) : 24)) * Math.min(1, C.pt / 3.2) : X(C.i)) : X(Math.min(C.i, n - 1))) - 24), 2); }
   const now = simTime, active = C.state === 'raid' ? C.i : -1;
   C.stages.forEach((s, i) => {
     const x = X(i), M = MON[s.k], sc = s.t === 'boss' ? 4 : s.t === 'mob' ? 3 : 3, get = (v, tn) => monSprite(s.k, v, tn);
@@ -4018,13 +4028,13 @@ function drawCaveBar() {
         if (art) drawMon(g, s.k, px, FY, s.t === 'boss' ? 1.25 : .9, a, t); else drawActor(g, get, px, FY, sc, a, t, -1);
       }
       if (!s.done && (s.n || 1) > 1) { g.fillStyle = '#e9e2c8'; g.font = '600 11px Poppins,sans-serif'; g.textAlign = 'center'; g.fillText('×' + s.n, x + 4, FY + 13); }
-      if (fight) { const bw = s.t === 'boss' ? 90 : 60, top = monOK() ? FY - (s.t === 'boss' ? 100 : 66) : FY - M.g.length * sc - 12; g.fillStyle = '#000'; g.fillRect(x - bw / 2 - 1, top - 1, bw + 2, 7); g.fillStyle = '#5a1a1a'; g.fillRect(x - bw / 2, top, bw, 5); g.fillStyle = s.t === 'boss' ? '#ff5a3c' : '#e8443a'; g.fillRect(x - bw / 2, top, bw * Math.max(0, s.hp / s.max), 5); }
+      if (fight) { const bw = s.t === 'boss' ? 90 : 60, top = monOK() ? FY - (s.t === 'boss' ? 80 : 66) : FY - M.g.length * sc - 12; g.fillStyle = '#000'; g.fillRect(x - bw / 2 - 1, top - 1, bw + 2, 7); g.fillStyle = '#5a1a1a'; g.fillRect(x - bw / 2, top, bw, 5); g.fillStyle = s.t === 'boss' ? '#ff5a3c' : '#e8443a'; g.fillRect(x - bw / 2, top, bw * Math.max(0, s.hp / s.max), 5); }
       if (s.t === 'boss' && !s.done) { g.fillStyle = '#ff7a5c'; g.font = '700 11px Poppins,sans-serif'; g.textAlign = 'center'; g.fillText('BOSS', x, FY + 13); }
     } else drawActor(g, get, x, FY - (s.done ? 0 : Math.abs(Math.sin(t * 2.4 + i)) * 3), sc, { a: 'still', alpha: s.done ? .3 : 1 }, t, 1);
   });
   if (raid && C.party.length) {
     let px; const fightNow = C.state === 'raid' && C.ph === 'fight';
-    if (C.state === 'raid') px = C.ph === 'walk' ? (C.i ? stop(C.i - 1) : 60) + (stop(C.i) - (C.i ? stop(C.i - 1) : 60)) * Math.min(1, C.pt / 3.2) : stop(C.i); else px = stop(Math.min(C.i, n - 1));
+    if (C.state === 'raid') px = C.ph === 'walk' ? (C.i ? stop(C.i - 1) : 40) + (stop(C.i) - (C.i ? stop(C.i - 1) : 40)) * Math.min(1, C.pt / 3.2) : stop(C.i); else px = stop(Math.min(C.i, n - 1));
     C.party.forEach((p, j) => {
       const m = p.m, x = px - j * 21, walking = C.state === 'raid' && C.ph === 'walk' && !p.out; let a;
       if (p.out) a = { a: 'dead', p: (now - (p.outAt || 0)) / .6 };
@@ -4037,7 +4047,7 @@ function drawCaveBar() {
     if (fightNow && now - (C.fHitAt || -9) < .18) { const x = X(C.i) - 22; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(x, FY - 26, 16, -1, 1); g.stroke(); }
     if (C.note && now - C.note.at < 2.2) { g.fillStyle = '#ffe680'; g.font = '700 15px Poppins,sans-serif'; g.textAlign = 'center'; g.fillText(C.note.text, px, FY - 72 - (now - C.note.at) * 8); }
   }
-  g.textAlign = 'left'; g.fillStyle = '#f6c040'; g.font = '700 13px Poppins,sans-serif'; g.fillText('DUNGEON QUEST', 64, 22); const tw = g.measureText('DUNGEON QUEST').width; g.fillStyle = '#e9e2c8'; g.font = '500 13px Poppins,sans-serif'; g.fillText('·  ' + caveStatus(C) + (C.loot && C.state === 'raid' ? `  ·  Loot ${C.loot}g` : ''), 64 + tw + 8, 22);
+  g.textAlign = 'left'; g.fillStyle = '#f6c040'; g.font = '700 13px Poppins,sans-serif'; g.fillText('DUNGEON QUEST', 16, 21); const tw = g.measureText('DUNGEON QUEST').width; g.fillStyle = '#e9e2c8'; g.font = '500 13px Poppins,sans-serif'; g.fillText('·  ' + caveStatus(C) + (C.loot && C.state === 'raid' ? `  ·  Loot ${C.loot}g` : ''), 16 + tw + 8, 21);
 }
 
 // ================= ducks, fish, wild cows and chickens; the farmers' pens =================
