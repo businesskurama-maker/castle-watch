@@ -2622,7 +2622,7 @@ function updateCamp(a, ac, dt) {
     }
   } else if (ac.phase === 'linger' || ac.phase === 'sleep') {
     face(a, ac.fire.x - a.x, ac.fire.y - a.y, true);
-    if (ac.phase === 'linger' && a.energy < 55 && ac.t > 10) { ac.phase = 'sleep'; log(`${a.name} dozes off by the fire.`); }
+    if (ac.phase === 'linger' && a.energy < 55 && ac.t > 10) { if (ac.fire && lastAwake(a, ac.fire) && a.energy > 15) campGuard(a, ac); else { ac.guarding = false; ac.phase = 'sleep'; log(`${a.name} dozes off by the fire.`); } }
     if (ac.phase === 'sleep' && a.energy > 90) ac.phase = 'linger';
     if (ac.t > ac.len || ac.fire.life < 6) endAct(a);
   }
@@ -2633,7 +2633,7 @@ function updateJoin(a, ac, dt) {
   face(a, ac.fire.x - a.x, ac.fire.y - a.y, true);
   if (ac.phase === 'eat') { if (ac.t > 2.4) { a.meat--; a.hunger = Math.max(0, a.hunger - 62); ac.phase = 'wait'; ac.t = 0; } return; }
   if (a.meat > 0 && a.hunger > 35) { ac.phase = 'eat'; ac.t = 0; return; }
-  if (ac.phase === 'wait' && a.energy < 55 && ac.t > 10) ac.phase = 'sleep';
+  if (ac.phase === 'wait' && a.energy < 55 && ac.t > 10) { if (ac.fire && lastAwake(a, ac.fire) && a.energy > 15) campGuard(a, ac); else { ac.guarding = false; ac.phase = 'sleep'; } }
   if (ac.phase === 'sleep' && a.energy > 90) ac.phase = 'wait';
   if (ac.t > ac.len) endAct(a);
 }
@@ -2650,6 +2650,9 @@ function updateSearch(a, ac, dt) {
     }
   }
 }
+const campMates = (a, fire) => W.archers.filter(o => o !== a && o.act && o.act.fire === fire && standing(o) && ['sit', 'cook', 'sleep', 'guard', 'linger', 'wait'].includes(o.act.phase) && dist(o, fire) < 3);
+const lastAwake = (a, fire) => { const m = campMates(a, fire); return m.length > 0 && m.every(o => o.act.phase === 'sleep'); };   // everyone else at this fire is asleep
+function campGuard(a, ac) { if (!ac.guarding) { ac.guarding = true; say(a, pick(['Sleep. I will keep watch.', 'Someone has to stay awake.', "I'll guard the fire."]), 2.4, true); log(`${a.name} stays awake to guard the others asleep by the fire.`); } }
 function updateNight(a, ac, dt) {
   if (ac.phase === 'go') {
     if (!ac.builder && !ac.fire && W.nightFire) { ac.fire = W.nightFire; ac.dest = seat(ac.fire, a); }
@@ -2681,11 +2684,28 @@ function updateNight(a, ac, dt) {
     return;
   }
   if (!ac.fire) { ac.phase = 'sleep'; return; }            // a cold camp: just sleep
+  if (ac.phase === 'guard') {                             // on his feet by the fire, looking out into the dark
+    a.moving = false;
+    if ((ac.lookT -= dt) <= 0) { ac.lookT = rnd(3, 7); const an = Math.random() * 6.283; face(a, Math.cos(an), Math.sin(an), true); if (Math.random() < .12) say(a, pick(['All quiet.', 'Nothing stirs.', 'Stay sharp…', 'Sleep well, lads.']), 2, true); }
+    const mates = campMates(a, ac.fire), asleep = mates.filter(o => o.act.phase === 'sleep');
+    if (mates.some(o => o.act.phase === 'guard' && W.archers.indexOf(o) < W.archers.indexOf(a))) { ac.phase = 'sit'; ac.t = 0; ac.sitLen = 3; if (W.watch === a) W.watch = null; return; }   // one guard is enough
+    if (!mates.length) { ac.phase = 'sit'; ac.t = 0; ac.sitLen = 4; if (W.watch === a) W.watch = null; return; }   // nobody left to guard
+    if (ac.t > ac.shift || a.energy < 20) {
+      const nx = asleep.filter(o => !o.act.watched).sort((p, q) => q.energy - p.energy)[0] || (a.energy < 12 ? asleep.sort((p, q) => q.energy - p.energy)[0] : null);
+      if (nx) { nx.act.phase = 'guard'; nx.act.t = 0; nx.act.shift = rnd(100, 150); nx.act.lookT = 2; ac.watched = true; ac.phase = 'sleep'; if (W.watch === a) W.watch = nx; say(a, pick(['Your watch.', 'Wake up. Your turn.']), 2, true); say(nx, pick(['Aye. Go sleep.', 'I have it.']), 2, true); log(`${a.name} wakes ${nx.name} for the next watch and turns in.`); }
+      else ac.t = ac.shift - 20;
+    }
+    return;
+  }
   face(a, ac.fire.x - a.x, ac.fire.y - a.y, true);
   if (ac.phase === 'sit') {
     if (a.meat > 0 && a.hunger > 25 && !ac.cooked) { ac.phase = 'cook'; ac.t = 0; return; }
-    if (!W.watch && sittingAt(ac.fire).length >= 3) { W.watch = a; log(`${a.name} takes the first watch.`); say(a, "I'll take first watch.", 2.4, true); }
-    if (W.watch === a) { if (phaseOf(simTime) > 450) { W.watch = null; ac.watched = true; ac.phase = 'sleep'; log(`${a.name} ends the watch and turns in.`); } return; }
+    const mates = campMates(a, ac.fire);
+    if (mates.length && !mates.some(o => o.act.phase === 'guard') && (ac.t > ac.sitLen || (mates.length >= 2 && !ac.watched))) {   // a camp never sleeps unguarded: one man stays up
+      const first = !ac.watched && !mates.some(o => o.act.watched);
+      ac.phase = 'guard'; ac.t = 0; ac.shift = rnd(100, 150); ac.lookT = 1; if (ac.fire === W.nightFire) W.watch = a;
+      log(`${a.name} takes the ${first ? 'first' : 'next'} watch while the others sleep.`); say(a, pick(first ? ["I'll take first watch.", 'Sleep. I will keep watch.'] : ['My turn on watch.', 'I have the watch.']), 2.4, true); return;
+    }
     if (ac.t > ac.sitLen) { ac.phase = 'sleep'; if (Math.random() < .3) say(a, 'CHI, watch over us tonight.', 2.6, true); if (Math.random() < .5) log(`${a.name} rolls out a blanket and sleeps.`); }
   } else if (ac.phase === 'cook') {
     if (ac.t > 5) {
@@ -4810,7 +4830,7 @@ function archerFrame(a) {
   if (a.sack || ac && ((ac.type === 'aid' || ac.type === 'eaid') && ac.phase === 'carry' || (ac.type === 'hunt' && ac.phase === 'haul' && ac.lifted) || (ac.type === 'settable' && ac.phase === 'carry'))) { const i = a.moving ? Math.floor(a.walkT * 8) % 4 : 1; return frame('carry' + i, G.jack.concat(G.legs[i]), flip); }
   if (ac && ac.phase === 'sleep') return frame('lie', G.lie, flip);
   if (ac && ac.type === 'swim' && a.z < 0) return frame(a.fy >= 0 ? 'swimF' : 'swimB', a.fy >= 0 ? G.front : G.back, flip);
-  if (ac && ['sit', 'cook', 'eat', 'linger', 'wait', 'drink', 'tend', 'kneel'].includes(ac.phase)) return frame('sit', G.sit, flip);
+  if (ac && ['sit', 'cook', 'eat', 'linger', 'wait', 'drink', 'tend', 'kneel'].includes(ac.phase) && !(ac.guarding && lastAwake(a, ac.fire))) return frame('sit', G.sit, flip);   // the camp guard stays on his feet
   if (ac && ac.type === 'throne' && ac.phase === 'sit') return frame('sit', G.sit, flip);
   if (ac && ac.type === 'dine' && ac.phase === 'eat') return frame('sit', G.sit, flip);
   if (ac && ((ac.type === 'hunt' && ac.phase === 'aim' && ac.t2 > .15) || (ac.type === 'party' && ac.aiming && ac.aimT > .2) || (ac.defending && ac.dT > .15) || (['fight', 'tfight', 'duel', 'guard'].includes(ac.type) && ac.phase === 'shoot' && ac.aimT > .15))) return frame('shoot', G.shoot.concat(G.stand), flip);
@@ -5304,7 +5324,7 @@ function actText(a) {
     case 'pray': return ac.group ? 'Morning prayer to CHI' : 'Praying to CHI';
     case 'drill': return ac.leader ? ({ form: 'Calling the drill', attn: 'Commanding: attention', bows: 'Commanding: bows up', loose: 'Commanding: loose', jacks: 'Leading jumping jacks', squats: 'Leading squats' })[ac.phase] : ({ bows: 'Drill: bows up', loose: 'Drill: volley', jacks: 'Drill: jumping jacks', squats: 'Drill: squats' })[ac.cap.act && ac.cap.act.phase] || 'Drill: in formation';
     case 'march': return ac.leader === a ? (ac.phase === 'muster' ? 'Calling the march' : ac.formation ? 'Leading the formation march' : 'Leading the march') : `Marching behind ${ac.leader.name}`;
-    case 'night': return ({ go: 'Heading to the night camp', waitfire: 'Waiting for the fire', build: 'Building the night camp', sit: W.watch === a ? 'Keeping watch' : 'Sitting by the night fire', cook: 'Roasting supper', sleep: 'Sleeping by the fire' })[ac.phase];
+    case 'night': return ({ go: 'Heading to the night camp', waitfire: 'Waiting for the fire', build: 'Building the night camp', sit: 'Sitting by the night fire', guard: 'Keeping watch over the sleeping camp', cook: 'Roasting supper', sleep: 'Sleeping by the fire' })[ac.phase];
   }
   return '';
 }
