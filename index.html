@@ -2140,10 +2140,14 @@ function updateArcher(a, dt) {
   }
 
   // nightfall interrupts most daytime activities
-  if (nightTime() && a.act && !['night', 'ksleep', 'kguard', 'fight', 'aid', 'recover', 'flee', 'tfight', 'duel', 'melee', 'retreat', 'bind', 'escort', 'guard'].includes(a.act.type) && !(a.act.type === 'hunt' && ['butcher', 'collect', 'haul'].includes(a.act.phase))) {
+  if (nightTime() && a.act && !['night', 'retrieve', 'ksleep', 'kguard', 'fight', 'aid', 'recover', 'flee', 'tfight', 'duel', 'melee', 'retreat', 'bind', 'escort', 'guard'].includes(a.act.type) && !(a.act.type === 'hunt' && ['butcher', 'collect', 'haul'].includes(a.act.phase))) {
     if (a.act.type === 'hunt' && a.act.party) a.act.party.forEach(endAct);
     if (a.act.type === 'search') W.search = null;
     endAct(a);
+  }
+  if (a.sack && W.sacks.includes(a.sack) && a.z === 0 && (!a.act || !['retrieve', 'fight', 'aid', 'recover', 'flee', 'tfight', 'duel', 'melee', 'retreat', 'bind', 'escort', 'down', 'captive'].includes(a.act.type))) {   // loot in his arms comes first: no strolling, no sleeping
+    const k = a.sack, st = k.kind === 'food' && nearestRoom('storage', a);
+    endAct(a); a.act = { type: 'retrieve', phase: 'carry', t: 0, sack: k, to: st ? roomSpot(st) : { x: stashPos().x + .5, y: stashPos().y + .3 } };
   }
   if (!a.act || (a.act.type === 'patrol' && (a.decideT -= dt) <= 0)) {
     a.decideT = 1.2;
@@ -2474,6 +2478,20 @@ function updateKGuard(a, ac, dt) {                      // two soldiers stand ov
   if (walkable(post.x, post.y) && dist(a, post) > .7) { ac.phase = 'go'; ac.t = 0; return; }
   a.moving = false; if ((ac.lookT = (ac.lookT || 0) - dt) <= 0) { ac.lookT = rnd(4, 9); a.fx = bed.door ? (Math.random() < .5 ? 1 : -1) : (ac.side ? 1 : -1); a.fy = 1; if (Math.random() < .12) say(a, pick(['All quiet.', 'The king sleeps.', 'Stay sharp.', 'Not a sound.']), 2, true); }
   a.energy = Math.max(a.energy, 30);
+}
+function kingCare(dt) {                                 // his men will not have the king wandering outside the walls
+  const K = W.king; if (!K || W.raid || nightTime() || !standing(K) || K.sack) return;
+  if ((W.kCareT = (W.kCareT || 0) - dt) > 0) return; W.kCareT = 3;
+  const T = thronePos(); if (dist(K, T) < 8 || simTime < (W.kCareAt || 0) || BUILD.has('0,' + Math.floor(K.x) + ',' + Math.floor(K.y))) return;   // on his own floors he is home
+  const idle = !K.act || ['patrol', 'wander', 'kstroll', 'rest', 'talk', 'swim', 'pray'].includes(K.act.type);
+  if (!idle || (K.act && K.act.phase === 'sleep')) return;
+  const m = W.archers.filter(b => !b.king && standing(b) && dist(b, K) < 8 && !(b.act && (['fight', 'down', 'recover', 'captive'].includes(b.act.type) || b.act.phase === 'sleep'))).sort((p, q) => dist(p, K) - dist(q, K))[0];
+  if (!m) return;
+  W.kCareAt = simTime + rnd(50, 90);
+  face(m, K.x - m.x, K.y - m.y, true); say(m, pick(['Sire, do not wander outside the walls!', 'Back to the castle, my king. Raiders may strike!', 'Stay inside, sire. We must be ready for raiders.', 'My king, it is not safe out here. Stay vigilant!']), 3.2, true);
+  say(K, pick(['You are right. Back to the castle.', 'Aye. Keep watch for raiders.', 'Very well. To the throne.']), 2.6, true);
+  log(`${m.name} urges King ${K.name} not to wander outside the castle, and to stay ready for a raid.`);
+  endAct(K); K.act = { type: 'throne', phase: 'go', t: 0, dur: rnd(60, 160) };
 }
 function kingNight(dt) {                                // at nightfall: bodyguards to the king, archers to the wall tops
   const K = W.king; if (!K || !nightTime() || W.raid || !standing(K)) return;
@@ -4059,10 +4077,33 @@ function updateSacks(dt) {
 }
 function updateRetrieve(a, ac, dt) {                    // our man brings a dropped sack home
   const k = ac.sack;
+  if (ac.phase === 'take') {                           // a runner comes to take the chest off the king's hands
+    const K = ac.from;
+    if (!W.sacks.includes(k) || k.carrier !== K || !standing(K) || ac.t > 40) { endAct(a); return; }
+    if (dist(a, K) < .9 || (moveTo(a, K.x, K.y, 1.15, dt) && dist(a, K) < 1.6)) {
+      K.sack = null; a.sack = k; k.carrier = a; ac.phase = 'carry'; ac.t = 0; ac.fast = true; ac.to = { x: stashPos().x + .5, y: stashPos().y + .3 };
+      face(a, K.x - a.x, K.y - a.y, true); say(K, pick(['Run it to the stash!', 'Quick, to the castle with it!', 'Take it. Do not stop!']), 2.4, true); say(a, pick(['At once, my king!', 'I will run it home, sire!', 'Leave it to me!']), 2.2, true);
+      log(`King ${K.name} hands the treasure chest to ${a.name}, who runs it to the castle.`);
+      if (K.act && K.act.type === 'retrieve') endAct(K);
+    }
+    return;
+  }
   if (!W.sacks.includes(k) || (k.carrier && k.carrier !== a)) { endAct(a); return; }
+  if (ac.phase === 'carry' && a.king && k.treasure) {
+    const free = b => !b.king && standing(b) && !b.sack && b.health > 30 && !(b.act && (['duel', 'melee', 'retreat', 'aid', 'bind', 'escort', 'tfight', 'flee', 'guard', 'kguard', 'down', 'recover', 'retrieve', 'fight', 'hunt', 'captive'].includes(b.act.type) || b.act.phase === 'sleep'));
+    if (!ac.reminded && ac.t > 1.5) {                  // one of his men reminds him where the chest belongs
+      const m = W.archers.filter(b => free(b) && dist(b, a) < 9).sort((p, q) => dist(p, a) - dist(q, a))[0];
+      if (m) { ac.reminded = true; face(m, a.x - m.x, a.y - m.y, true); say(m, pick(['Sire, the treasure! Take it to the castle at once!', 'To the stash with it, my king, before raiders see!', 'Do not linger, sire. The chest belongs in the stash!']), 3, true); say(a, pick(['Straight to the stash!', 'Aye. To the castle!', 'It goes home now.']), 2.4, true); log(`${m.name} reminds King ${a.name} to bring the treasure chest straight to the castle.`); }
+      else if (ac.t > 12) ac.reminded = true;
+    }
+    if (ac.hand === undefined && ac.t > 3) {            // sometimes he passes it to a faster pair of legs
+      ac.hand = false;
+      if (Math.random() < .45 && dist(a, ac.to) > 5) { const m = W.archers.filter(b => free(b) && dist(b, a) < 12).sort((p, q) => dist(p, a) - dist(q, a))[0]; if (m) { if (m.act && m.act.type === 'search') W.search = null; endAct(m); m.act = { type: 'retrieve', phase: 'take', t: 0, sack: k, from: a }; ac.hand = true; say(a, `${m.name}! Come, carry this!`, 2.4, true); } }
+    }
+  }
   if (ac.phase === 'go') { if (dist(a, k) < .5 || (moveTo(a, k.x, k.y, 1, dt) && dist(a, k) < 1.2)) { ac.phase = 'lift'; ac.t = 0; } else if (ac.t > 60) endAct(a); return; }
-  if (ac.phase === 'lift') { face(a, k.x - a.x, k.y - a.y, true); if (ac.t > 1) { a.sack = k; k.carrier = a; ac.phase = 'carry'; ac.t = 0; const st = k.kind === 'food' && nearestRoom('storage', a); ac.to = st ? roomSpot(st) : { x: stashPos().x + .5, y: stashPos().y + .3 }; say(a, k.kind === 'gold' ? 'Our gold! Back to the stash!' : 'Our food is coming home!', 2, true); } return; }
-  if (moveTo(a, ac.to.x, ac.to.y, .85, dt) || dist(a, ac.to) < .4 || ac.t > 90) {
+  if (ac.phase === 'lift') { face(a, k.x - a.x, k.y - a.y, true); if (ac.t > 1) { a.sack = k; k.carrier = a; ac.phase = 'carry'; ac.t = 0; const st = k.kind === 'food' && nearestRoom('storage', a); ac.to = st ? roomSpot(st) : { x: stashPos().x + .5, y: stashPos().y + .3 }; say(a, k.treasure && a.king ? 'Treasure! Straight to the stash!' : k.kind === 'gold' ? 'Our gold! Back to the stash!' : 'Our food is coming home!', 2, true); } return; }
+  if (moveTo(a, ac.to.x, ac.to.y, ac.fast ? 1.15 : a.king ? 1 : .85, dt) || dist(a, ac.to) < .4 || ac.t > 90) {
     a.sack = null; W.sacks = W.sacks.filter(x => x !== k);
     if (k.kind === 'gold') { W.stash.gold += k.amount; const S = stashPos(); W.floaters.push({ x: S.x, y: S.y, z: 16 + S.z, text: `+${k.amount}g`, t: 0 }); log(k.treasure ? `${a.name} hauls the treasure chest home: +${k.amount}g for the stash.` : `${a.name} carries the sack back and pours ${k.amount} gold into the stash.`); }
     else { if (rooms('storage').length) a.meat += storeFood(k.amount); else a.meat += k.amount; log(`${a.name} brings the yellow sack home: ${k.amount} cuts of meat back in ${rooms('storage').length ? 'the food storage' : 'his pack'}.`); }
@@ -4630,7 +4671,8 @@ function applyNight(dk) {
   const d = out.data, x0 = VB.x, y0 = VB.y, x1 = VB.x + VB.w, y1 = VB.y + VB.h;
   const kr = 1 - dk * .70, kg = 1 - dk * .63, kb = 1 - dk * .40;
   for (let y = y0; y < y1; y++) for (let x = x0, i = (y * S + x0) * 4; x < x1; x++, i += 4) { if (!d[i + 3]) continue; d[i] *= kr; d[i + 1] *= kg; d[i + 2] *= kb; }
-  for (const i of WINDOWS) { d[i] = d[i] + (255 - d[i]) * dk * .9; d[i + 1] = d[i + 1] + (200 - d[i + 1]) * dk * .9; d[i + 2] = d[i + 2] + (96 - d[i + 2]) * dk * .9; }
+  for (const i of WINDOWS) { const g0 = COMP[i], g1 = COMP[i + 1], g2 = COMP[i + 2]; if (!((g0 === 70 && g1 === 92 && g2 === 124) || (g0 === 50 && g1 === 66 && g2 === 92))) continue;   // a wall or roof built in front hides the pane: no stray light
+    d[i] = d[i] + (255 - d[i]) * dk * .9; d[i + 1] = d[i + 1] + (200 - d[i + 1]) * dk * .9; d[i + 2] = d[i + 2] + (96 - d[i + 2]) * dk * .9; }
   const lights = WORLD.torches.map(([x, y]) => [...scr(x, y, 19), 30, .9]);
   for (const f of W.fires) if (f.life > 8) lights.push([...scr(f.x, f.y, 6), f.night ? 66 : 50, 1.15]);
   for (const [lx, ly, R, I] of lights) {
@@ -4922,7 +4964,7 @@ function actText(a) {
     case 'bind': return ac.phase === 'tie' ? `Tying up ${ac.target.name}` : `Going to capture ${ac.target.name}`;
     case 'escort': return 'Escorting prisoners to the dungeon';
     case 'tax': return 'Paying tax into the castle stash';
-    case 'retrieve': return ac.phase === 'carry' ? `Carrying the ${ac.sack.kind === 'gold' ? 'gold' : 'food'} sack home` : `Going to pick up a dropped ${ac.sack.kind === 'gold' ? 'gold' : 'food'} sack`;
+    case 'retrieve': { const nm = ac.sack.treasure ? 'treasure chest' : (ac.sack.kind === 'gold' ? 'gold' : 'food') + ' sack'; return ac.phase === 'carry' ? `Carrying the ${nm} ${ac.sack.kind === 'gold' ? 'to the stash' : 'home'}` : ac.phase === 'take' ? 'Running to take the treasure chest from the king' : `Going to pick up the ${nm}`; }
     case 'serve': return `Serving food to King ${W.king ? W.king.name : ''}`;
     case 'kduty': return ac.phase === 'go' ? 'Going to the kitchen' : 'Minding the kitchen fire';
     case 'kcook': return ac.phase === 'cook' ? 'Cooking stew in the kitchen' : ac.phase === 'carry' ? 'Carrying meat to the kitchen' : 'Fetching meat from the storage';
@@ -5000,7 +5042,7 @@ function step(dt) {
   W.marchCD -= dt; W.drillCD -= dt;
   for (const f of W.floaters) f.t += dt; W.floaters = W.floaters.filter(f => f.t < 1.8);
   updateArrows(dt); updateFires(dt); updateSearchParty(dt);
-  leaderPlan(dt); trollTactics(); leaderTemper(dt); commanderTick(dt); updateSacks(dt); updateBandits(dt); kingNight(dt); magicTick(dt);
+  leaderPlan(dt); trollTactics(); leaderTemper(dt); commanderTick(dt); updateSacks(dt); updateBandits(dt); kingNight(dt); kingCare(dt); magicTick(dt);
   if ((W.jobT = (W.jobT || 2) - dt) <= 0) { W.jobT = 5; assignJobs(); }
   if (!W.king && (W.age += dt) >= 300) crownKing();
   if ((missT -= dt) <= 0) { updateSeen(); checkMissing(); assignRescuers(); checkCaptain(); for (const a of W.archers) moodClock(a); missT = 1; }
