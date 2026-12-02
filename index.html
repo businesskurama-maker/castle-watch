@@ -3797,7 +3797,7 @@ const CAVE_BANG = ['.yy.', '.yy.', '.yy.', '.yy.', '....', '.yy.'];
 const MON = {
   goblin: { name: 'goblins', hp: 40, atk: 5, n: [2, 4], g: ['..e......e..', '.eGe.GG.eGe.', '..GGGGGGGG..', '..GkGGGGkG..', '..GGGwwGGG..', '...GGGGGG...', 's.bBBBBBBb..', 's.GbBBBBbG..', 's.G.BBBB.G..', '...BbbbbB...', '...GG..GG...', '..GGG..GGG..'], p: { G: [96, 170, 70], e: [60, 120, 50], k: [20, 16, 20], w: [240, 240, 230], B: [130, 84, 44], b: [92, 56, 30], s: [200, 206, 220] } },
   slime: { name: 'slimes', hp: 30, atk: 3, n: [3, 5], legs: 1, g: ['............', '............', '....SSSS....', '..SSLLSSSS..', '.SSLLSSSSSS.', '.SSSSSSSSSS.', 'SSkSSSSSkSSS', 'SSkSSSSSkSSS', 'SSSSSmmSSSSS', 'SSSSSSSSSSSS', '.SSSSSSSSSS.', '..dddddddd..'], p: { S: [70, 170, 230], L: [190, 235, 255], k: [20, 24, 50], m: [30, 90, 150], d: [40, 110, 170] } },
-  bandit: { name: 'bandits', hp: 45, atk: 6, n: [2, 4], g: ['....HHHH....', '...HHHHHH...', '...HFkFkH...', '...HMMMMH...', '....MMMM....', 's.RRRRRRRR..', 's.FRRBRRRF..', 's.F.RBRR.F..', 's..RRBRRR...', '...LLLLLL...', '...LL..LL...', '..bbb..bbb..'], p: { H: [60, 52, 60], F: [226, 178, 138], k: [20, 16, 20], M: [150, 40, 44], R: [96, 76, 60], B: [50, 40, 34], L: [70, 60, 76], b: [40, 32, 34], s: [206, 212, 226] } },
+  bandit: { name: 'birdis', hp: 45, atk: 6, n: [2, 4], g: ['....HHHH....', '...HHHHHH...', '...HFkFkH...', '...HMMMMH...', '....MMMM....', 's.RRRRRRRR..', 's.FRRBRRRF..', 's.F.RBRR.F..', 's..RRBRRR...', '...LLLLLL...', '...LL..LL...', '..bbb..bbb..'], p: { H: [60, 52, 60], F: [226, 178, 138], k: [20, 16, 20], M: [150, 40, 44], R: [96, 76, 60], B: [50, 40, 34], L: [70, 60, 76], b: [40, 32, 34], s: [206, 212, 226] } },
   orc: { name: 'orc soldiers', hp: 60, atk: 7, n: [2, 3], g: ['...AAAAAA...', '..AAAAAAAA..', '..OOkOOkOO..', '..OOOOOOOO..', '..OtOOOOtO..', 'xx.AAAAAAA..', 'xxOAAAAAAOWW', 'x.OAAAAAAOWW', 'h..AAAAAA.WW', 'h..LLLLLL...', '...LL..LL...', '..OOO..OOO..'], p: { O: [112, 138, 84], A: [130, 136, 150], k: [200, 40, 40], t: [245, 240, 220], x: [206, 212, 226], h: [110, 74, 44], W: [140, 96, 52], L: [78, 66, 58] } },
   ogre: { name: 'ogres', hp: 85, atk: 9, n: [1, 2], g: ['....TTTTTT....', '...TTTTTTTT...', '...TkTTTTkT...', '...TTTnnTTT...', '...TwTTTTwT...', 'c.TTTTTTTTTT..', 'ccTTTTTTTTTTT.', 'ccTTPPPPPPTTT.', 'c.TTPPPPPPTTT.', 'c.T.PPPPPP.TT.', '....PPPPPP....', '....TTT.TTT...', '....TTT.TTT...', '...TTTT.TTTT..'], p: { T: [196, 160, 110], k: [20, 16, 20], n: [150, 112, 74], w: [245, 240, 220], P: [110, 80, 130], c: [120, 82, 46] } },
   bossorc: { name: 'Boss Orc', boss: true, hp: 150, atk: 11, g: ['..h..........h..', '..hh.AAAAAA.hh..', '...hAAAAAAAAh...', '....OkOOOOkO....', '....OOOOOOOO....', '....OtOOOOtO....', 'xx.RAAAAAAAAR...', 'xxxRAAAGGAAARO..', 'xx.RAAAGGAAAROO.', '.j.RAAAAAAAAR.O.', '.j.OAAAAAAAAO...', '.j...AAAAAA.....', '.....LLLLLL.....', '.....LL..LL.....', '....OOO..OOO....', '...OOOO..OOOO...'], p: { O: [100, 130, 76], A: [96, 100, 116], k: [255, 60, 40], t: [245, 240, 220], h: [230, 224, 200], x: [214, 220, 232], j: [110, 74, 44], R: [170, 36, 44], G: [246, 192, 64], L: [70, 60, 54] } },
@@ -3951,6 +3951,21 @@ function caveStatus(C) {
     case 'raid': { const s = C.stages[C.i]; return `Stage ${C.i + 1}/${C.stages.length}: ${s.t === 'mob' ? s.n + ' ' + s.name : s.name}`; } case 'won': return `Victory! ${C.gold}g won`; case 'failed': return 'Raid failed. Rescuers are on the way'; default: return 'The wounded are out of the cave'; }
 }
 const MONC = {}, MANC = new Map();
+const MONIMG = new Image(); MONIMG.src = 'monsters.png';   // the painted monster sheet: 10 monsters x 10 poses
+const MON_ROW = { goblin: 0, slime: 1, bandit: 2, orc: 3, ogre: 4, bossorc: 5, cyclops: 6, snake: 7, dragon: 8, bossbandit: 9 }, MCW = 98, MCH = 74;
+const monOK = () => MONIMG.complete && MONIMG.naturalWidth > 0;
+function drawMon(g, key, x, fy, sc, a, t) {              // poses: idle, breath, walk1, walk2, attack, damage, weak, death, dead, win
+  let col = 0, dx = 0, dy = 0, al = a.alpha === undefined ? 1 : a.alpha;
+  if (a.a === 'idle') col = Math.sin(t * 3.2 + x) > .2 ? 1 : 0;
+  else if (a.a === 'walk') col = Math.floor(t * 7) % 2 ? 2 : 3;
+  else if (a.a === 'atk') { const p = a.p, l = p < .25 ? p / .25 : p < .5 ? 1 : p < .85 ? 1 - (p - .5) / .35 : 0; dx = -l * 16 * sc; col = l > .3 ? 4 : 0; }
+  else if (a.a === 'weak') { col = 6; al *= .78; dx = (Math.floor(t * 16) % 2) * 1.5; }
+  else if (a.a === 'dead') { col = a.p < .7 ? 7 : 8; if (a.p > 2) al *= .5; }
+  else if (a.a === 'win') { col = 9; dy = -Math.abs(Math.sin(t * 7 + x)) * 7 * sc; }
+  if (a.hit !== undefined && a.hit >= 0 && a.hit < .3 && a.a !== 'dead') { col = 5; dx += (a.hit < .14 ? 5 : 2) * sc; }
+  g.save(); g.globalAlpha = al; g.imageSmoothingEnabled = true; g.translate(Math.round(x + dx), Math.round(fy + dy)); g.scale(-sc, sc);
+  g.drawImage(MONIMG, col * MCW, MON_ROW[key] * MCH, MCW, MCH, -MCW / 2, -MCH + 2, MCW, MCH); g.restore(); g.imageSmoothingEnabled = false;
+}
 function monSprite(key, v, tint) {
   const id = key + v + (tint || ''); if (MONC[id]) return MONC[id];
   const M = MON[key], H = M.g.length, Wd = Math.max(...M.g.map(r => r.length)), legs = M.legs === undefined ? 2 : M.legs, c = document.createElement('canvas'); c.width = Wd + 2; c.height = H + 1; const g = c.getContext('2d'), k = tint === 'D' ? .6 : 1;
@@ -3995,15 +4010,15 @@ function drawCaveBar() {
     if (s.t === 'mob' || s.t === 'boss') {
       const cnt = Math.min(3, s.n || 1), fight = i === active && C.ph === 'fight';
       for (let j = cnt - 1; j >= 0; j--) {
-        const px = x + j * 20 - (cnt - 1) * 6; let a;
+        const art = monOK(), px = x + j * (art ? 26 : 20) - (cnt - 1) * (art ? 9 : 6); let a;
         if (s.done) a = { a: 'dead', p: (now - s.doneAt) / .7 + j * .0 };
         else if (C.state === 'failed' && i === C.i) a = { a: 'win' };
         else if (fight) { const ap = (now - (C.fAtkAt || -9)) / .9, hit = now - (C.fHitAt || -9); a = ap >= 0 && ap < 1 && j === 0 ? { a: 'atk', p: ap, hit } : s.hp < s.max * .3 ? { a: 'weak', hit } : { a: 'idle', hit }; }
         else a = { a: 'idle', alpha: raid || i === 0 ? 1 : .9 };
-        drawActor(g, get, px, FY, sc, a, t, -1);
+        if (art) drawMon(g, s.k, px, FY, s.t === 'boss' ? 1.25 : .9, a, t); else drawActor(g, get, px, FY, sc, a, t, -1);
       }
       if (!s.done && (s.n || 1) > 1) { g.fillStyle = '#e9e2c8'; g.font = '600 11px Poppins,sans-serif'; g.textAlign = 'center'; g.fillText('×' + s.n, x + 4, FY + 13); }
-      if (fight) { const bw = s.t === 'boss' ? 90 : 60, top = FY - M.g.length * sc - 12; g.fillStyle = '#000'; g.fillRect(x - bw / 2 - 1, top - 1, bw + 2, 7); g.fillStyle = '#5a1a1a'; g.fillRect(x - bw / 2, top, bw, 5); g.fillStyle = s.t === 'boss' ? '#ff5a3c' : '#e8443a'; g.fillRect(x - bw / 2, top, bw * Math.max(0, s.hp / s.max), 5); }
+      if (fight) { const bw = s.t === 'boss' ? 90 : 60, top = monOK() ? FY - (s.t === 'boss' ? 100 : 66) : FY - M.g.length * sc - 12; g.fillStyle = '#000'; g.fillRect(x - bw / 2 - 1, top - 1, bw + 2, 7); g.fillStyle = '#5a1a1a'; g.fillRect(x - bw / 2, top, bw, 5); g.fillStyle = s.t === 'boss' ? '#ff5a3c' : '#e8443a'; g.fillRect(x - bw / 2, top, bw * Math.max(0, s.hp / s.max), 5); }
       if (s.t === 'boss' && !s.done) { g.fillStyle = '#ff7a5c'; g.font = '700 11px Poppins,sans-serif'; g.textAlign = 'center'; g.fillText('BOSS', x, FY + 13); }
     } else drawActor(g, get, x, FY - (s.done ? 0 : Math.abs(Math.sin(t * 2.4 + i)) * 3), sc, { a: 'still', alpha: s.done ? .3 : 1 }, t, 1);
   });
@@ -4022,8 +4037,7 @@ function drawCaveBar() {
     if (fightNow && now - (C.fHitAt || -9) < .18) { const x = X(C.i) - 22; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(x, FY - 26, 16, -1, 1); g.stroke(); }
     if (C.note && now - C.note.at < 2.2) { g.fillStyle = '#ffe680'; g.font = '700 15px Poppins,sans-serif'; g.textAlign = 'center'; g.fillText(C.note.text, px, FY - 72 - (now - C.note.at) * 8); }
   }
-  g.textAlign = 'left'; g.fillStyle = '#f6c040'; g.font = '700 13px Poppins,sans-serif'; g.fillText('DUNGEON QUEST', 64, 22); const tw = g.measureText('DUNGEON QUEST').width; g.fillStyle = '#e9e2c8'; g.font = '500 13px Poppins,sans-serif'; g.fillText('·  ' + caveStatus(C), 64 + tw + 8, 22);
-  if (raid && C.loot) { g.textAlign = 'right'; g.fillStyle = '#ffe680'; g.font = '600 13px Poppins,sans-serif'; g.fillText(`Loot ${C.loot}g`, Wd - 84, 22); }
+  g.textAlign = 'left'; g.fillStyle = '#f6c040'; g.font = '700 13px Poppins,sans-serif'; g.fillText('DUNGEON QUEST', 64, 22); const tw = g.measureText('DUNGEON QUEST').width; g.fillStyle = '#e9e2c8'; g.font = '500 13px Poppins,sans-serif'; g.fillText('·  ' + caveStatus(C) + (C.loot && C.state === 'raid' ? `  ·  Loot ${C.loot}g` : ''), 64 + tw + 8, 22);
 }
 
 // ================= ducks, fish, wild cows and chickens; the farmers' pens =================
@@ -4735,12 +4749,36 @@ function updateDayNight() {
 }
 
 // ================= rendering =================
+const CAPROWS = {};
+function capRows(rows, kind) {                          // strip bow, quiver and arrows; cross the wrists and lash them with rope
+  if (CAPROWS[kind]) return CAPROWS[kind];
+  const g = rows.map(r => r.replace(/[WQAK]/g, '.').padEnd(10, '.').split(''));
+  if (kind === 'sit') g[6][7] = 'K'; else if (kind === 'front') { g[6][5] = 'K'; g[6][6] = 'K'; }   // the rope itself is drawn over the sprite
+  return CAPROWS[kind] = g.map(r => r.join(''));
+}
+function ropeLine(p, q) {                               // a sagging rope between two walkers
+  const [x0, y0] = scr(p.x, p.y, 7), [x1, y1] = scr(q.x, q.y, 7), n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0))), dep = Math.max(p.x + p.y, q.x + q.y) + 1.1;
+  for (let i = 0; i <= n; i++) { const t = i / n, sag = Math.sin(t * Math.PI) * Math.min(4, n * .16), d = i % 3 === 0; plot(Math.round(x0 + (x1 - x0) * t), Math.round(y0 + (y1 - y0) * t + sag), d ? 150 : 214, d ? 122 : 190, d ? 78 : 136, dep); }
+}
+function drawRopes() {                                  // the escort leads the roped captives in one long line
+  for (const e of W.enemies) if (e.act && e.act.type === 'captive' && !e.hidden && e.act.phase !== 'cell') {   // lashings round the wrists
+    const [cx, cy] = scr(e.x, e.y, e.z), sit = e.act.phase === 'sit', f = e.fx < 0 ? -1 : 1, up = sit ? 3 : 6, x0 = sit ? 2 * f : -1;
+    for (let i = 0; i < (sit ? 2 : 4); i++) plot(cx + x0 + i * (sit ? f : 1), cy - up, i % 2 ? 150 : 214, i % 2 ? 122 : 190, i % 2 ? 78 : 136, e.x + e.y + 1);
+  }
+  if (!W.raid || !W.raid.escort) return; const E = W.raid.escort; if (!E.act || E.act.type !== 'escort') return;
+  const line = W.enemies.filter(e => e.act && e.act.type === 'captive' && e.act.phase === 'follow' && !e.hidden).sort((p, q) => p.act.line - q.act.line);
+  let prev = E; for (const e of line) { if (dist(prev, e) < 4) ropeLine(prev, e); prev = e; }
+}
 function archerFrame(a) {
-  const ac = a.act, flip = a.fx < 0, U = isMelee(a) ? (a.unit === 'spear' && a.noSpear ? 'nospear' : a.unit) : null;
+  const ac = a.act, flip = a.fx < 0, cap = !!(ac && ac.type === 'captive'), U = cap ? null : isMelee(a) ? (a.unit === 'spear' && a.noSpear ? 'nospear' : a.unit) : null;   // a captive's weapons are confiscated
   const frame = a.bandit ? (k, r, f) => frameP('bd:' + (U || '') + ':' + k, U ? unitRows(U, k, r) : r, f, BANDIT_PAL) : a.enemy && isElf(a) ? (k, r, f) => frameP('eelf:' + k, elfRows(k, r), f, ELF_RAIDER_PAL) : a.enemy ? (k, r, f) => frameP(k, r, f, ENEMY_PAL) : SKIN_ROWS[a.unit] ? (k, r, f) => frameP('sk:' + a.unit + ':' + k, SKIN_ROWS[a.unit](k, r), f, SKIN_PAL[a.unit]) : isElf(a) ? (k, r, f) => frameP('elf:' + k, elfRows(k, r), f, ELF_PAL) : U ? (k, r, f) => frameP(U + ':' + k, unitRows(U, k, r), f, U === 'commander' ? COMMANDER_PAL : null) : frameP;
   if (U && (a.drillStrike || 0) > simTime) return frame((a.drillStrike - simTime) < .25 ? 'atk1' : 'atk0', G.front.concat(G.stand), flip);
   if (U && ac && ['melee', 'tfight', 'fight'].includes(ac.type) && ac.phase === 'strike') return frame(ac.swing > 0 ? 'atk1' : 'atk0', G.front.concat(G.stand), flip);
-  if (ac && ac.type === 'captive' && (ac.phase === 'sit' || (ac.phase === 'cell' && ac.mode === 'sit' && !a.moving))) return frame('sit', G.sit, flip);
+  if (cap) {                                             // hands bound in front, nothing in them
+    if (ac.phase === 'sit' || (ac.phase === 'cell' && ac.mode === 'sit' && !a.moving)) return frame('capsit', capRows(G.sit, 'sit'), flip);
+    const cb = a.fy >= 0 ? 'front' : 'back', ci = a.moving ? Math.floor(a.walkT * 7) % 4 : -1;
+    return frame('cap' + cb + ci, capRows(G[cb], cb).concat(ci < 0 ? G.stand : G.legs[ci]), flip);
+  }
   if (ac && ac.type === 'down') return ac.phase === 'hurt' || ac.phase === 'tied' ? frame('sit', G.sit, flip) : ac.phase === 'carried' ? frame('lie', G.lie, flip) : frame('down', G.down, flip);
   if (ac && ac.type === 'recover' && ac.long) return frame('lie', G.lie, flip);
   if (a.sack || ac && ((ac.type === 'aid' || ac.type === 'eaid') && ac.phase === 'carry' || (ac.type === 'hunt' && ac.phase === 'haul' && ac.lifted) || (ac.type === 'settable' && ac.phase === 'carry'))) { const i = a.moving ? Math.floor(a.walkT * 8) % 4 : 1; return frame('carry' + i, G.jack.concat(G.legs[i]), flip); }
@@ -4974,6 +5012,7 @@ function render() {
   drawBolts();
   for (const a of W.enemies) if (a.noSpear && a.spearAt) drawSpearAt(a.spearAt.x, a.spearAt.y, 0);
   for (const a of W.archers) if (a.noSpear && a.spearAt) drawSpearAt(a.spearAt.x, a.spearAt.y, 0);
+  drawRopes();
   for (const s of W.smoke) { const [cx, cy] = scr(s.x, s.y, s.z), a = 1 - s.t / s.life, c = Math.round(170 + 60 * a); plot(cx, cy, c, c, c + 6, s.x + s.y + s.z / 16); if (s.t < 1) plot(cx + 1, cy, c - 20, c - 20, c - 14, s.x + s.y + s.z / 16); }
   camera();
   const dk = darkness(simTime); if (dk > 0) applyNight(dk);
