@@ -150,6 +150,7 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
 .shopx .li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 4px;border-top:1px solid rgba(255,255,255,.1);font-size:13.5px;color:var(--stone)}.shopx .li b{color:var(--ink)}.shopx .li .sp{flex:1}.shopx .li button{min-height:36px;font-size:14px;padding:4px 10px}
 .st-pending{color:var(--gold2)}.st-approved{color:var(--ok)}.st-rejected{color:#ff8a80}
 #menu .wb{grid-template-columns:1fr 1fr}
+#caveBar{position:absolute;left:50%;bottom:46px;transform:translateX(-50%);width:min(94%,820px);z-index:25;border:3px solid #e2572b;border-radius:999px;background:#0c0a14;overflow:hidden;box-shadow:0 4px 0 #080c1a,0 0 0 2px #080c1a}#caveCv{display:block;width:100%;height:auto;image-rendering:pixelated}#caveX{position:absolute;right:22px;top:6px;width:30px;height:30px;border-radius:50%;border:2px solid #e2572b;background:#1a1626;color:#fff;font-size:18px;line-height:1;cursor:pointer}
 #specBar{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;padding:6px 8px 6px 16px;border-color:#6d120c;background:linear-gradient(#e2473c,#8f1d15);color:#fff;font-size:15px;white-space:nowrap}#specBar .big{min-height:36px;font-size:14px;padding:2px 14px}
 .spec .hud.tr,.spec .hud.tl,.spec #myBadge{display:none!important}
 #myBadge{position:absolute;top:66px;right:8px;z-index:6;display:grid;justify-items:center;gap:1px;background:rgba(17,23,46,.72);border:2px solid var(--goldD);border-radius:10px;padding:4px 6px 3px;cursor:pointer;max-width:96px}#myBadge img{image-rendering:pixelated;display:block}#myBadge #myLv{position:absolute;top:-8px;left:-8px;background:linear-gradient(#ffd96b,#f5b83d);color:#3a2606;border:2px solid #7a5210;border-radius:10px;font-size:11.5px;line-height:1;padding:3px 6px}
@@ -235,6 +236,7 @@ body.rot90 .it{width:70px;height:70px;grid-template-rows:32px auto auto}body.rot
     <div class="wh"><h2 id="cT">Confirm</h2></div>
     <div class="wb"><p id="cMsg"></p><button class="big pri" id="cYes">Yes</button><button class="big" id="cNo">Cancel</button></div></div></div>
   <div class="toast plate" id="toast" role="status" hidden></div>
+  <div id="caveBar" hidden><canvas id="caveCv" width="820" height="132"></canvas><button id="caveX" aria-label="Close dungeon progress">×</button></div>
   <div class="title" id="title">
     <img data-logo alt="Castle Watch">
     <p class="tag">Raise a castle. Feed your men. Hold the walls.</p>
@@ -1137,7 +1139,7 @@ function newGame() {
   for (const a of W.archers) if (!walkable(a.x, a.y)) Object.assign(a, spotNear(a, 2));
   saveGame();
 }
-function saveGame() { if (!W || window.__cwLock) return; try { localStorage.setItem(GAME_KEY, JSON.stringify({ v: 1, gold: W.stash.gold, men: W.archers.map(a => ({ n: a.name, u: a.unit || null })), floors: W.floors, t: simTime, food: W.food, king: W.king ? W.king.name : null, tr: W.treasureCD, xp: W.xp | 0, hang: W.hanged || [], pens: (W.pens || []).map(p => ({ t: p.type, x: p.x, y: p.y, n: p.n, d: p.d | 0 })) })); } catch (e) {} }
+function saveGame() { if (!W || window.__cwLock) return; try { localStorage.setItem(GAME_KEY, JSON.stringify({ v: 1, gold: W.stash.gold, men: W.archers.map(a => ({ n: a.name, u: a.unit || null })), floors: W.floors, t: simTime, food: W.food, king: W.king ? W.king.name : null, tr: W.treasureCD, cv: W.caveDay | 0, xp: W.xp | 0, hang: W.hanged || [], pens: (W.pens || []).map(p => ({ t: p.type, x: p.x, y: p.y, n: p.n, d: p.d | 0 })) })); } catch (e) {} }
 function loadGame() { try { const o = JSON.parse(localStorage.getItem(GAME_KEY) || 'null'); return o && o.v === 1 && Array.isArray(o.men) ? o : null; } catch (e) { return null; } }
 let W, simTime = 0, selected = null, hovered = null, aidN = 0;
 function newArcher(name, x, y, energy, hunger, thirst, social, meat) {
@@ -1776,6 +1778,7 @@ function newWorld(save) {
   W.xp = save ? (save.xp != null ? save.xp | 0 : Math.floor((save.t || 0) / CYCLE) * 20 + (save.men ? save.men.length * 10 : 0)) : 0;   // old saves get credit for the days and men they already have
   W.crit = []; W.schools = []; W.pens = save && Array.isArray(save.pens) ? save.pens.filter(p => p && PEN[p.t]).map(p => ({ type: p.t, x: p.x | 0, y: p.y | 0, n: (p.n && p.n.length ? p.n : [{ age: 2, m: 6 }]).map(q => ({ age: q.age | 0, m: q.m | 0 || 6 })), d: p.d | 0, vis: [] })) : []; stockWild();
   W.hanged = save && Array.isArray(save.hang) ? save.hang.filter(h => h && h.until > (save.t || 0)) : [];
+  if (save && save.cv) W.caveDay = save.cv;
   if (save && save.king) { const K = W.archers.find(a => a.name === save.king); if (K) { W.king = K; K.king = true; K.unit = 'sword'; W.age = 300; } }   // the crowned king keeps his crown
   simTime = save && save.t > 0 ? +save.t : 0; selected = null;   // pick up at the very hour the player left off logEl.innerHTML = '';
   for (const a of W.archers) W.seen[a.id].t = simTime;
@@ -2093,6 +2096,7 @@ function talkPair(a) {
 }
 
 function updateArcher(a, dt) {
+  if (a.act && a.act.type === 'dungeon' && a.act.phase === 'inside') { a.act.t += dt; a.moving = false; return; }   // down in the cave: the dungeon runs him
   const ac0 = a.act;
   const asleep = ac0 && ac0.phase === 'sleep';
   const royal = a.king ? .45 : 1;                       // the king is served at court: his needs grow slowly
@@ -2140,12 +2144,12 @@ function updateArcher(a, dt) {
   }
 
   // nightfall interrupts most daytime activities
-  if (nightTime() && a.act && !['night', 'retrieve', 'ksleep', 'kguard', 'fight', 'aid', 'recover', 'flee', 'tfight', 'duel', 'melee', 'retreat', 'bind', 'escort', 'guard'].includes(a.act.type) && !(a.act.type === 'hunt' && ['butcher', 'collect', 'haul'].includes(a.act.phase))) {
+  if (nightTime() && a.act && !['night', 'retrieve', 'dungeon', 'caverescue', 'cavewin', 'ksleep', 'kguard', 'fight', 'aid', 'recover', 'flee', 'tfight', 'duel', 'melee', 'retreat', 'bind', 'escort', 'guard'].includes(a.act.type) && !(a.act.type === 'hunt' && ['butcher', 'collect', 'haul'].includes(a.act.phase))) {
     if (a.act.type === 'hunt' && a.act.party) a.act.party.forEach(endAct);
     if (a.act.type === 'search') W.search = null;
     endAct(a);
   }
-  if (a.sack && W.sacks.includes(a.sack) && a.z === 0 && (!a.act || !['retrieve', 'fight', 'aid', 'recover', 'flee', 'tfight', 'duel', 'melee', 'retreat', 'bind', 'escort', 'down', 'captive'].includes(a.act.type))) {   // loot in his arms comes first: no strolling, no sleeping
+  if (a.sack && W.sacks.includes(a.sack) && a.z === 0 && (!a.act || !['retrieve', 'cavewin', 'fight', 'aid', 'recover', 'flee', 'tfight', 'duel', 'melee', 'retreat', 'bind', 'escort', 'down', 'captive'].includes(a.act.type))) {   // loot in his arms comes first: no strolling, no sleeping
     const k = a.sack, st = k.kind === 'food' && nearestRoom('storage', a);
     endAct(a); a.act = { type: 'retrieve', phase: 'carry', t: 0, sack: k, to: st ? roomSpot(st) : { x: stashPos().x + .5, y: stashPos().y + .3 } };
   }
@@ -2158,7 +2162,7 @@ function updateArcher(a, dt) {
   const ac = a.act; if (!ac) return;
   ac.t += dt;
   if (['camp', 'join'].includes(ac.type) && ['linger', 'wait', 'sleep'].includes(ac.phase) && a.thirst > 85 && !a.waterskin) { endAct(a); return; }
-  if (ac.phase === 'go' && ac.t > 45 && !['night', 'aid', 'march', 'escort', 'guard', 'bind', 'tax', 'throne', 'dine', 'kcook', 'settable', 'fetch', 'stock', 'getspear', 'kstroll', 'korder', 'ksleep', 'kguard', 'kcr', 'lurk', 'farm', 'attend', 'portal', 'forage', 'fish', 'ranch', 'tend'].includes(ac.type)) { endAct(a); return; }   // long walks with their own time limits are exempt
+  if (ac.phase === 'go' && ac.t > 45 && !['night', 'aid', 'march', 'escort', 'guard', 'bind', 'tax', 'throne', 'dine', 'kcook', 'settable', 'fetch', 'stock', 'getspear', 'kstroll', 'korder', 'ksleep', 'kguard', 'kcr', 'lurk', 'farm', 'attend', 'portal', 'forage', 'fish', 'ranch', 'tend', 'cavelook', 'cavemeet', 'dungeon', 'caverescue'].includes(ac.type)) { endAct(a); return; }   // long walks with their own time limits are exempt
   if (ac.type === 'night' && ac.phase === 'go' && ac.t > 40 && ac.builder && !W.nightFire) { ac.phase = 'build'; ac.t = 0; }
   else if (ac.type === 'night' && ac.phase === 'go' && ac.t > 40 && ac.fire) { ac.phase = 'sit'; ac.t = 0; ac.sitLen = rnd(30, 55); }
   switch (ac.type) {
@@ -2203,6 +2207,7 @@ function updateArcher(a, dt) {
     case 'escort': updateEscort(a, ac, dt); break;
     case 'tax': updateTax(a, ac, dt); break;
     case 'retrieve': updateRetrieve(a, ac, dt); break;
+    case 'cavelook': case 'cavemeet': case 'dungeon': case 'caverescue': case 'cavewin': updateCaveAct(a, ac, dt); break;
     case 'throne': updateThrone(a, ac, dt); break;
     case 'kcook': updateKCook(a, ac, dt); break;
     case 'kduty': updateKDuty(a, ac, dt); break;
@@ -3785,6 +3790,242 @@ function updateTreasure(dt) {
   W.treasureCD = rnd(.85, 1.15) * 3 * CYCLE; spawnTreasure();
 }
 
+// ================= the cave: a dungeon quest every two game days =================
+const CAVE = (() => { const rows = []; for (let y = 0; y < 19; y++) { let r = ''; for (let x = 0; x < 30; x++) { const u = (x - 14.5) / 14.5, v = (18 - y) / 18, inM = u * u + v * v * .95 < 1, mu = (x - 14.5) / 6.5, mv = (18 - y) / 11, m2 = mu * mu + mv * mv; r += !inM ? '.' : m2 < 1 ? (y === 11 && (x === 12 || x === 17) ? 'y' : m2 > .78 ? 'k' : 'K') : u * u + v * v * .95 > .86 ? 'o' : hash2(x, y, 5) > .72 ? 'r' : hash2(x, y, 9) > .82 ? 'm' : 'R'; } rows.push(r); } return rows; })();
+const CAVE_PAL = { o: [52, 48, 56], R: [118, 112, 118], r: [92, 88, 98], m: [86, 120, 70], k: [26, 20, 28], K: [10, 8, 14], y: [255, 214, 70] };
+const CAVE_BANG = ['.yy.', '.yy.', '.yy.', '.yy.', '....', '.yy.'];
+const MON = {
+  goblin: { name: 'goblins', hp: 40, atk: 5, n: [2, 4], g: ['..e......e..', '.eGe.GG.eGe.', '..GGGGGGGG..', '..GkGGGGkG..', '..GGGwwGGG..', '...GGGGGG...', 's.bBBBBBBb..', 's.GbBBBBbG..', 's.G.BBBB.G..', '...BbbbbB...', '...GG..GG...', '..GGG..GGG..'], p: { G: [96, 170, 70], e: [60, 120, 50], k: [20, 16, 20], w: [240, 240, 230], B: [130, 84, 44], b: [92, 56, 30], s: [200, 206, 220] } },
+  slime: { name: 'slimes', hp: 30, atk: 3, n: [3, 5], legs: 1, g: ['............', '............', '....SSSS....', '..SSLLSSSS..', '.SSLLSSSSSS.', '.SSSSSSSSSS.', 'SSkSSSSSkSSS', 'SSkSSSSSkSSS', 'SSSSSmmSSSSS', 'SSSSSSSSSSSS', '.SSSSSSSSSS.', '..dddddddd..'], p: { S: [70, 170, 230], L: [190, 235, 255], k: [20, 24, 50], m: [30, 90, 150], d: [40, 110, 170] } },
+  bandit: { name: 'bandits', hp: 45, atk: 6, n: [2, 4], g: ['....HHHH....', '...HHHHHH...', '...HFkFkH...', '...HMMMMH...', '....MMMM....', 's.RRRRRRRR..', 's.FRRBRRRF..', 's.F.RBRR.F..', 's..RRBRRR...', '...LLLLLL...', '...LL..LL...', '..bbb..bbb..'], p: { H: [60, 52, 60], F: [226, 178, 138], k: [20, 16, 20], M: [150, 40, 44], R: [96, 76, 60], B: [50, 40, 34], L: [70, 60, 76], b: [40, 32, 34], s: [206, 212, 226] } },
+  orc: { name: 'orc soldiers', hp: 60, atk: 7, n: [2, 3], g: ['...AAAAAA...', '..AAAAAAAA..', '..OOkOOkOO..', '..OOOOOOOO..', '..OtOOOOtO..', 'xx.AAAAAAA..', 'xxOAAAAAAOWW', 'x.OAAAAAAOWW', 'h..AAAAAA.WW', 'h..LLLLLL...', '...LL..LL...', '..OOO..OOO..'], p: { O: [112, 138, 84], A: [130, 136, 150], k: [200, 40, 40], t: [245, 240, 220], x: [206, 212, 226], h: [110, 74, 44], W: [140, 96, 52], L: [78, 66, 58] } },
+  ogre: { name: 'ogres', hp: 85, atk: 9, n: [1, 2], g: ['....TTTTTT....', '...TTTTTTTT...', '...TkTTTTkT...', '...TTTnnTTT...', '...TwTTTTwT...', 'c.TTTTTTTTTT..', 'ccTTTTTTTTTTT.', 'ccTTPPPPPPTTT.', 'c.TTPPPPPPTTT.', 'c.T.PPPPPP.TT.', '....PPPPPP....', '....TTT.TTT...', '....TTT.TTT...', '...TTTT.TTTT..'], p: { T: [196, 160, 110], k: [20, 16, 20], n: [150, 112, 74], w: [245, 240, 220], P: [110, 80, 130], c: [120, 82, 46] } },
+  bossorc: { name: 'Boss Orc', boss: true, hp: 150, atk: 11, g: ['..h..........h..', '..hh.AAAAAA.hh..', '...hAAAAAAAAh...', '....OkOOOOkO....', '....OOOOOOOO....', '....OtOOOOtO....', 'xx.RAAAAAAAAR...', 'xxxRAAAGGAAARO..', 'xx.RAAAGGAAAROO.', '.j.RAAAAAAAAR.O.', '.j.OAAAAAAAAO...', '.j...AAAAAA.....', '.....LLLLLL.....', '.....LL..LL.....', '....OOO..OOO....', '...OOOO..OOOO...'], p: { O: [100, 130, 76], A: [96, 100, 116], k: [255, 60, 40], t: [245, 240, 220], h: [230, 224, 200], x: [214, 220, 232], j: [110, 74, 44], R: [170, 36, 44], G: [246, 192, 64], L: [70, 60, 54] } },
+  cyclops: { name: 'Boss Cyclops', boss: true, hp: 170, atk: 12, g: ['.....CCCCCC.....', '....CCCCCCCC....', '...CCCwwwwCCC...', '...CCwwkkwwCC...', '...CCCwwwwCCC...', '...CCCCCCCCCC...', '....CCmmmmCC....', 'c.CCCCCCCCCCCC..', 'ccCCCCCCCCCCCCC.', 'ccCC.PPPPPP.CCC.', 'c.CC.PPPPPP..CC.', 'c....PPPPPP.....', '.....CCC.CCC....', '.....CCC.CCC....', '.....CCC.CCC....', '....CCCC.CCCC...'], p: { C: [120, 150, 190], w: [245, 245, 235], k: [200, 40, 40], m: [60, 70, 100], P: [120, 86, 50], c: [130, 90, 50] } },
+  snake: { name: 'Boss Snake', boss: true, hp: 140, atk: 13, legs: 0, g: ['......VVVV......', '.....VVVVVV.....', '.....VyVVyV.....', '.....VVVVVV.....', '...r..VVVV......', '..rr.vVVV.......', '......VVv.......', '......VVV.......', '......VvV.......', '..VVVVVVVVVV....', '.VVvVVVVVVvVV...', 'VVVVVvvvvVVVVV..', 'VvVVVVVVVVVVvV.V', '.VVVVVVVVVVVV.VV', '..VVvVVVVvVVVVV.', '...vvvvvvvvvv...'], p: { V: [70, 160, 80], v: [226, 200, 90], y: [255, 220, 60], r: [220, 40, 52] } },
+  dragon: { name: 'Boss Dragon', boss: true, hp: 200, atk: 14, g: ['..h....h........', '..hDDDDh....WW..', '..DDDDDD...WWW..', '.DDyDDDDD.WWWW..', '.DDDDDDDD.WWwW..', 'ffDDDDDD.WWWwW..', 'f.wwDDD..WWwW...', '...DDDDDDDDW....', '...DDEEDDDDDD...', '...DEEEEDDDDDD..', '...DEEEEDDDDDDD.', '...DDEEDDDDD.DD.', '....DDDDDDD..DD.', '....DD...DD...D.', '...DDD..DDD...D.', '..cDDD.cDDD.....'], p: { D: [200, 50, 44], E: [240, 190, 90], y: [255, 230, 80], h: [240, 232, 210], W: [150, 30, 36], w: [110, 20, 28], f: [255, 150, 40], c: [240, 232, 210] } },
+  bossbandit: { name: 'Boss Bandit', boss: true, hp: 150, atk: 11, g: ['.....HHHHHH.....', '....HHHHHHHH....', '....HFkFFkFH....', '....HRRRRRRH....', '.....RRRRRR.....', 's...KKKKKKKK...s', 's..KKKKGGKKKK..s', 's.FKKKKGGKKKKF.s', 'sFFKKKKKKKKKKFFs', 's...KKKKKKKK...s', '....KKBBBBKK....', '.....LLLLLL.....', '.....LL..LL.....', '.....LL..LL.....', '....bbb..bbb....', '...bbbb..bbbb...'], p: { H: [34, 30, 38], F: [226, 178, 138], k: [20, 16, 20], R: [200, 40, 48], K: [58, 52, 64], G: [246, 192, 64], B: [110, 70, 40], L: [48, 42, 54], b: [30, 26, 30], s: [214, 220, 232] } },
+  chest: { name: 'Treasure', legs: 0, g: TCHEST, p: TCHEST_PAL },
+  potion: { name: 'Supplies', legs: 0, g: ['...cc...', '...gg...', '..gRRg..', '.gRRRRg.', '.gRwRRg.', '.gRRRRg.', '..gggg..'], p: { c: [150, 100, 60], g: [200, 220, 235], R: [226, 60, 80], w: [255, 190, 200] } } };
+const CAVE_POW = { king: 14, commander: 12, wizard: 14, mage: 12, assassin: 12, knight: 13, sword: 10, shield: 10, axe: 10, spear: 9, hunter: 7, farmer: 5 };
+const cavePower = m => (m.king ? 14 : CAVE_POW[m.unit] || 8) * (.5 + m.health / 200);
+const CAVE_PRE = ['new', 'look', 'call', 'meet', 'idle'];
+function caveMouth(C) { return C.mouth || (C.mouth = spotNear({ x: C.x + .9, y: C.y + 1.3 }, 1.8) || { x: C.x + .9, y: C.y + 1.3 }); }
+function caveMeet(C) { if (!C.meet) { const T = thronePos(); C.meet = spotNear({ x: T.x + 1.2, y: T.y + 1.7 }, 2.5) || { x: T.x, y: T.y }; } return C.meet; }
+function spawnCave(at) {
+  let p = at; const T = thronePos();
+  if (!p) for (let i = 0; i < 80 && !p; i++) { const c = { x: Math.floor(rnd(2, GX - 3)), y: Math.floor(rnd(11, GY - 3)) }, d = dist(c, T); if (d > 9 && d < 26 && walkable(c.x + .5, c.y + .5) && walkable(c.x + .9, c.y + 1.3) && lakeN(c.x, c.y) > 1.6 && !BUILD.has('0,' + c.x + ',' + c.y) && !(W.pens || []).some(q => Math.abs(q.x - c.x) < 4 && Math.abs(q.y - c.y) < 3)) p = c; }
+  if (!p) return null;
+  const n = 3 + Math.floor(Math.random() * 3), allMon = Math.random() < .3, stages = [], mobs = ['goblin', 'slime', 'bandit', 'orc', 'ogre'];
+  for (let i = 0; i < n; i++) { const r = Math.random(); if (allMon || r < .58 || (i === n - 1 && !stages.some(s => s.t === 'mob'))) { const k = pick(mobs), M = MON[k]; stages.push({ t: 'mob', k, n: M.n[0] + Math.floor(Math.random() * (M.n[1] - M.n[0] + 1)), name: M.name }); } else if (r < .82) stages.push({ t: 'treasure', k: 'chest', gold: 12 + Math.floor(Math.random() * 24), name: 'a treasure chest' }); else stages.push({ t: 'item', k: 'potion', what: Math.random() < .6 ? 'potion' : 'meat', name: 'a supply drop' }); }
+  const b = pick(['bossorc', 'cyclops', 'snake', 'dragon', 'bossbandit']); stages.push({ t: 'boss', k: b, n: 1, name: MON[b].name });
+  W.cave = { x: p.x, y: p.y, born: simTime, state: 'new', stages, i: 0, loot: 0, food: 0, party: [], danger: rnd(.8, 1.15) }; W.caveDay = dayNum(simTime);
+  log(`⛰ A cave has opened ${place(p)}. Something stirs inside: a dungeon quest for the company.`); toast('A cave has appeared! Tap it to follow the dungeon quest.');
+  return W.cave;
+}
+function caveFree(b, C) { return !b.king && b !== C.lead && standing(b) && !b.hidden && !b.sack && b.health > 55 && b.energy > 20 && !(b.act && (['duel', 'melee', 'retreat', 'aid', 'bind', 'escort', 'tfight', 'flee', 'guard', 'kguard', 'down', 'recover', 'retrieve', 'fight', 'captive', 'hunt', 'search', 'dungeon', 'caverescue', 'cavemeet'].includes(b.act.type) || b.act.phase === 'sleep')); }
+function caveOut(C, m, i) { const M = caveMouth(C), q = spotNear({ x: M.x + (i % 3 - 1) * .7, y: M.y + .2 + Math.floor(i / 3) * .6 }, 1.2) || M; m.x = q.x; m.y = q.y; m.z = 0; m.hidden = false; W.seen[m.id] = { x: m.x, y: m.y, t: simTime }; }
+function caveCancel(C) { for (const a of W.archers) if (a.act && ['cavelook', 'cavemeet'].includes(a.act.type)) endAct(a); C.called = null; C.talk = undefined; }
+function updateCave(dt) {
+  if (SPEC || !W || !W.archers) return;
+  const C = W.cave, day = dayNum(simTime), tod = simTime % CYCLE;
+  if (!C) { if (day % 2 === 0 && W.caveDay !== day && !nightTime() && tod > 20 && tod < 200 && !W.raid && W.archers.length >= 3) spawnCave(); return; }
+  if (CAVE_PRE.includes(C.state)) {
+    if (simTime > C.born + 1.6 * CYCLE) { caveCancel(C); W.cave = null; log('The cave mouth crumbles shut before anyone dares enter.'); return; }
+    if (nightTime() || W.raid) { if (C.state !== 'new' && C.state !== 'idle') { caveCancel(C); C.state = C.scouted ? 'idle' : 'new'; C.wait = simTime + 30; } return; }
+  }
+  const L = C.lead, K = L && (L.king ? 'King ' : '') + L.name;
+  if (C.state === 'new') {
+    const N = leader(); if (!N || !standing(N) || (N.act && (['fight', 'duel', 'melee', 'tfight', 'flee', 'retreat', 'aid', 'down', 'recover', 'retrieve', 'ksleep', 'kcr'].includes(N.act.type) || N.act.phase === 'sleep'))) return;
+    endAct(N); N.act = { type: 'cavelook', phase: 'go', t: 0 }; C.lead = N; C.state = 'look';
+    log(`${N.king ? 'King ' : ''}${N.name} sets out to look at the cave for himself.`);
+  } else if (C.state === 'look') {
+    if (!W.archers.includes(L) || isDown(L)) { C.state = 'new'; return; }
+    if (!(L.act && ['cavelook', 'cavemeet'].includes(L.act.type)) && standing(L) && !(L.act && ['fight', 'duel', 'melee', 'tfight', 'flee', 'retreat', 'aid', 'retrieve'].includes(L.act.type))) { endAct(L); L.act = { type: 'cavelook', phase: C.scouted ? 'back' : 'go', t: 0 }; }
+  } else if (C.state === 'idle') {
+    if (simTime > (C.wait || 0)) { const N = leader(); if (N && standing(N) && !(N.act && ['fight', 'duel', 'melee', 'tfight', 'flee', 'retreat', 'aid', 'down', 'recover', 'retrieve'].includes(N.act.type))) { endAct(N); N.act = { type: 'cavelook', phase: 'back', t: 0 }; C.lead = N; C.state = 'look'; } }
+  } else if (C.state === 'call') {
+    if (!(L.act && L.act.type === 'cavemeet')) { C.state = 'idle'; C.wait = simTime + 20; return; }
+    if (dist(L, caveMeet(C)) > 1.4 || simTime < (C.wait || 0)) return;
+    const pool = W.archers.filter(b => caveFree(b, C)).sort((p, q) => (['farmer', 'hunter'].includes(p.unit) ? 1 : 0) - (['farmer', 'hunter'].includes(q.unit) ? 1 : 0) || Math.random() - .5);
+    if (pool.length < 2) { C.wait = simTime + 30; if (!C.few) { C.few = true; say(L, 'Too few men are free. We wait.', 2.6, true); } return; }
+    const n = Math.min(pool.length, Math.max(pool.length >= 3 ? 3 : 2, 2 + Math.floor(Math.random() * 5))), M = caveMeet(C);
+    C.called = pool.slice(0, n); C.called.forEach((m, i) => { const an = (i + .5) / n * 3.1416, sp = spotNear({ x: M.x + Math.cos(an) * 1.5, y: M.y + .5 + Math.sin(an) * 1.2 }, 1) || M; endAct(m); m.act = { type: 'cavemeet', phase: 'go', t: 0, spot: sp }; });
+    C.state = 'meet'; C.mt = 0; C.talk = undefined; C.ans = [];
+    say(L, 'Men, to me! We have a cave to speak of.', 3, true); log(`${K} calls ${n} men together to plan a raid on the cave.`);
+  } else if (C.state === 'meet') {
+    if (!(L.act && L.act.type === 'cavemeet')) { caveCancel(C); C.state = 'idle'; C.wait = simTime + 40; return; }
+    C.mt += dt; const here = m => m.act && m.act.type === 'cavemeet';
+    if (C.talk === undefined) { if (C.called.every(m => !here(m) || m.act.phase === 'stand') || C.mt > 28) { C.talk = 0; say(L, pick(['A cave has opened. Monsters guard gold inside. Who goes in?', 'There is treasure in that cave, and beasts. Who is with me?', 'We raid the cave today. Are you ready, men?']), 3.4, true); } return; }
+    C.talk += dt;
+    C.called.forEach((m, i) => { if (C.ans[i] === undefined && C.talk > 3 + i * 1.1) { const yes = here(m) && Math.random() < .68 + m.brave * .3; C.ans[i] = yes; if (here(m)) say(m, yes ? pick(['Aye, my king!', 'I am in.', 'For gold and glory!', 'Lead the way to it!', 'My blade is ready.']) : pick(['Too dangerous, sire.', 'Not today. My arm still aches.', 'Someone must hold the walls.']), 2.4, true); } });
+    if (C.talk > 3 + C.called.length * 1.1 + 1.6) {
+      const yes = C.called.filter((m, i) => C.ans[i] && here(m));
+      if (yes.length >= 2) {
+        say(L, pick(['Then go, and bring back its gold!', 'Good men. Into the cave!', 'Strike fast and come home alive.']), 3, true);
+        C.called.forEach(m => { if (here(m)) endAct(m); }); yes.forEach(m => { m.act = { type: 'dungeon', phase: 'go', t: 0 }; });
+        C.party = yes.map(m => ({ m, out: false })); C.state = 'march'; C.marchT = 0; endAct(L); L.act = { type: 'throne', phase: 'go', t: 0, dur: rnd(60, 160) };
+        log(`The men agree: ${yes.map(m => m.name).join(', ')} march out to raid the cave.`);
+      } else { say(L, pick(['Then we wait for braver hearts.', 'Another time, then.']), 2.8, true); caveCancel(C); C.state = 'idle'; C.wait = simTime + rnd(70, 110); log(`The men are not ready to raid the cave. ${K} will ask again later.`); }
+    }
+  } else if (C.state === 'march') {
+    C.marchT += dt; C.party = C.party.filter(p => W.archers.includes(p.m) && !isDown(p.m) && !(p.m.act && p.m.act.type === 'captive'));
+    if (!C.party.length) { C.state = 'idle'; C.wait = simTime + 60; return; }
+    for (const p of C.party) { const m = p.m; if (!(m.act && m.act.type === 'dungeon') && standing(m) && !(m.act && ['fight', 'duel', 'melee', 'tfight', 'flee', 'retreat', 'aid'].includes(m.act.type))) { endAct(m); m.act = { type: 'dungeon', phase: 'go', t: 0 }; } if (C.marchT > 75 && m.act && m.act.type === 'dungeon' && m.act.phase === 'go') { m.hidden = true; m.act.phase = 'inside'; } }
+    if (C.party.every(p => p.m.act && p.m.act.type === 'dungeon' && p.m.act.phase === 'inside')) {
+      const n = C.party.length, lf = Math.min(1.5, 1 + .04 * (lvlOf(W.xp) - 1)) * C.danger;
+      for (const s of C.stages) if (s.t === 'mob' || s.t === 'boss') { const M = MON[s.k]; s.max = s.hp = M.hp * (s.t === 'boss' ? 1 : .6 + .2 * s.n) * (.3 + .13 * n) * lf; s.atk = M.atk * (.2 + .06 * n) * lf; }
+      C.state = 'raid'; C.i = 0; C.ph = 'walk'; C.pt = 0; log(`${n} men light their torches and step into the cave.`);
+    }
+  } else if (C.state === 'raid') caveSim(C, dt);
+  else if (C.state === 'won') { if ((C.endT += dt) > 30) { W.cave = null; log('Emptied of gold and monsters, the cave falls in on itself.'); } }
+  else if (C.state === 'failed') {
+    C.endT += dt; for (const p of C.party) W.seen[p.m.id] = { x: C.x, y: C.y, t: simTime };
+    const going = W.archers.filter(a => a.act && a.act.type === 'caverescue');
+    if (!going.length && (C.rescT = (C.rescT || 0) - dt) <= 0) {
+      C.rescT = 5; const mine = new Set(C.party.map(p => p.m)), pool = W.archers.filter(b => !mine.has(b) && !b.king && standing(b) && !b.hidden && b.health > 35 && !(b.act && ['duel', 'melee', 'retreat', 'aid', 'bind', 'escort', 'tfight', 'flee', 'guard', 'kguard', 'down', 'recover', 'fight', 'captive'].includes(b.act.type))).sort((p, q) => dist(p, C) - dist(q, C)).slice(0, Math.max(2, Math.min(3, C.party.length)));
+      pool.forEach(m => { if (m.act && m.act.type === 'hunt' && m.act.party) m.act.party.forEach(endAct); endAct(m); m.act = { type: 'caverescue', phase: 'go', t: 0 }; });
+      if (pool.length && !C.rescLog) { C.rescLog = true; say(pool[0], 'Our men are down in the cave. With me!', 3, true); log(`${pool.map(m => m.name).join(' and ')} run${pool.length > 1 ? '' : 's'} to the cave to bring out the wounded.`); }
+    }
+    if (going.some(a => a.act.phase === 'wait' && a.act.t > 2.5) || C.endT > (going.length ? 110 : 60)) {
+      C.party.forEach((p, i) => { const m = p.m; caveOut(C, m, i); m.health = Math.max(m.health, 16); m.act = { type: 'down', phase: 'hurt', t: 0, helpT: 3 + i }; });
+      log(going.length ? `${going.map(a => a.name).join(' and ')} drag${going.length > 1 ? '' : 's'} ${C.party.map(p => p.m.name).join(', ')} out of the cave. They need carrying home.` : `${C.party.map(p => p.m.name).join(', ')} crawl out of the cave on their own, badly hurt.`);
+      going.forEach(endAct); C.state = 'done'; C.endT = 0;
+    }
+  } else if (C.state === 'done') { if ((C.endT += dt) > 25) { W.cave = null; log('The cave mouth crumbles shut. Its monsters keep their gold, for now.'); } }
+}
+function caveSim(C, dt) {
+  for (const p of C.party) W.seen[p.m.id] = { x: C.x, y: C.y, t: simTime };
+  const st = C.stages[C.i], alive = C.party.filter(p => !p.out), next = () => { C.i++; C.ph = 'walk'; C.pt = 0; };
+  C.pt += dt;
+  if (C.ph === 'walk') { if (C.pt > 3.2) { C.pt = 0; if (st.t === 'mob' || st.t === 'boss') { C.ph = 'fight'; C.pa = .7; C.fa = 1.3; if (st.t === 'boss') log(`Deep in the cave the men meet the ${st.name}!`); } else C.ph = 'loot'; } }
+  else if (C.ph === 'loot') { if (C.pt > 2.4) { if (st.t === 'treasure') { C.loot += st.gold; C.note = { text: `+${st.gold}g`, at: simTime }; } else if (st.what === 'potion') { alive.forEach(p => { p.m.health = Math.min(100, p.m.health + 25); }); C.note = { text: 'Healing potion', at: simTime }; } else { C.food += 4; C.note = { text: '+4 meat', at: simTime }; } st.done = true; st.doneAt = simTime; next(); } }
+  else if (C.ph === 'fight') {
+    if ((C.pa -= dt) <= 0) { C.pa = .8; st.hp -= alive.reduce((s, p) => s + cavePower(p.m), 0) * .096 * rnd(.7, 1.3); C.pAtkAt = C.fHitAt = simTime; if (!$('caveBar').hidden) sfx('hit'); }
+    if (st.hp > 0 && (C.fa -= dt) <= 0) { C.fa = 1.6; const v = pick(alive); v.m.health = Math.max(5, v.m.health - st.atk * rnd(.6, 1.4)); v.hitAt = C.fAtkAt = simTime; if (v.m.health <= 15) { v.out = true; v.outAt = simTime; log(`${v.m.name} goes down fighting the ${st.name} in the cave.`); } }
+    if (st.hp <= 0) {
+      st.hp = 0; st.done = true; st.doneAt = simTime;
+      if (st.t === 'boss') {
+        const gold = C.loot + Math.round(rnd(50, 90) * Math.min(1.5, 1 + .04 * (lvlOf(W.xp) - 1))), win = C.party.filter(p => !p.out), lost = C.party.filter(p => p.out);
+        C.party.forEach((p, i) => { caveOut(C, p.m, i); if (p.out) { p.m.health = Math.max(p.m.health, 16); p.m.act = { type: 'down', phase: 'hurt', t: 0, helpT: 4 + i }; } else { p.m.health = Math.max(p.m.health, 48); p.m.act = { type: 'cavewin', phase: 'cheer', t: 0 }; } });
+        const k = makeSack('gold', gold, win[0].m); k.treasure = true; if (C.food) win[0].m.meat += storeFood(C.food);
+        C.state = 'won'; C.endT = 0; C.gold = gold; addXP(30); sfx('win');
+        log(`🏆 Victory in the cave! ${win.map(p => p.m.name).join(', ')} slay the ${st.name} and come out with a chest of ${gold}g.${lost.length ? ' ' + lost.map(p => p.m.name).join(', ') + ' must be carried home.' : ''}`); toast(`Cave cleared! ${gold}g of treasure is on its way to the stash.`);
+      } else { if (Math.random() < .6) log(`In the cave, the ${st.name} are beaten. The men push deeper.`); next(); }
+    } else if (!C.party.some(p => !p.out)) { C.state = 'failed'; C.endT = 0; log(`💀 The cave raid fails: the ${st.name} ${st.t === 'boss' ? 'is' : 'are'} too strong. ${C.party.length} men lie wounded inside and must be rescued.`); toast('The cave raid failed. Rescuers are needed!'); }
+  }
+}
+function updateCaveAct(a, ac, dt) {
+  const C = W.cave; if (!C) { a.hidden = false; endAct(a); return; }
+  const M = caveMouth(C);
+  if (ac.type === 'cavelook') {
+    if (ac.phase === 'go') { if (moveTo(a, M.x, M.y, .9, dt) || dist(a, M) < .7 || ac.t > 90) { ac.phase = 'look'; ac.t = 0; a.moving = false; face(a, C.x + .5 - a.x, C.y + .5 - a.y, true); say(a, pick(['A cave… and something moves inside.', 'Dark. Deep. I smell gold and trouble.', 'Tracks go in. None come out.']), 3.2, true); } }
+    else if (ac.phase === 'look') { a.moving = false; if (ac.t > 4.5) { ac.phase = 'back'; ac.t = 0; C.scouted = true; say(a, 'I must call the men.', 2.4, true); log(`${a.king ? 'King ' : ''}${a.name} studies the cave mouth, then heads back to call his men.`); } }
+    else { const T = caveMeet(C); if (moveTo(a, T.x, T.y, .95, dt) || dist(a, T) < .7 || ac.t > 90) { a.act = { type: 'cavemeet', phase: 'lead', t: 0 }; C.state = 'call'; C.few = false; } }
+  } else if (ac.type === 'cavemeet') {
+    if (ac.phase === 'lead') { const T = caveMeet(C); if (dist(a, T) > .8) moveTo(a, T.x, T.y, .8, dt); else { a.moving = false; face(a, 0, 1, true); } if (ac.t > 240) endAct(a); }
+    else if (ac.phase === 'go') { if (moveTo(a, ac.spot.x, ac.spot.y, 1, dt) || dist(a, ac.spot) < .5 || ac.t > 40) { ac.phase = 'stand'; ac.t = 0; } }
+    else { a.moving = false; if (C.lead) face(a, C.lead.x - a.x, C.lead.y - a.y, true); if (ac.t > 90) endAct(a); }
+  } else if (ac.type === 'dungeon') {
+    if (ac.phase === 'go') { if (moveTo(a, M.x, M.y, 1, dt) || dist(a, M) < .8 || ac.t > 100) { a.hidden = true; a.moving = false; ac.phase = 'inside'; ac.t = 0; } }
+  } else if (ac.type === 'caverescue') {
+    if (C.state !== 'failed') { endAct(a); return; }
+    if (ac.phase === 'go') { if (moveTo(a, M.x, M.y, 1.1, dt) || dist(a, M) < .9 || ac.t > 90) { ac.phase = 'wait'; ac.t = 0; a.moving = false; face(a, C.x + .5 - a.x, C.y + .5 - a.y, true); say(a, pick(['Hold on, we are coming!', 'Pull them out, quick!']), 2.4, true); } }
+    else a.moving = false;
+  } else if (ac.type === 'cavewin') {
+    a.moving = false; if ((ac.fl = (ac.fl || 0) - dt) <= 0) { ac.fl = .35; a.fx = -a.fx || 1; a.fy = 1; }
+    if (!ac.said && ac.t > .4) { ac.said = true; say(a, pick(['Victory!', 'We did it!', 'Gold for the stash!', 'The beast is dead!', 'Ha! Did you see that?']), 2.6, true); }
+    if (ac.t > 4.5) endAct(a);
+  }
+}
+function drawCave() { const C = W.cave; if (!C) return; drawFrame(frame('cave', CAVE, false, CAVE_PAL), C.x + .5, C.y + .5, 0); if (CAVE_PRE.includes(C.state) && Math.floor(performance.now() / 450) % 2) drawFrame(frame('cavebang', CAVE_BANG, false, CAVE_PAL), C.x + .5, C.y + .5, 24); }
+function caveTap(ev) {
+  const C = W && W.cave; if (!C) return false;
+  const r = cvRect(), k = r.width / VB.w, q = ep(ev), sx = (q.x - r.left) / k + VB.x, sy = (q.y - r.top) / k + VB.y, [cx, cy] = scr(C.x + .5, C.y + .5, 0);
+  if (Math.abs(sx - cx) > 17 || sy < cy - 24 || sy > cy + 5) return false;
+  $('caveBar').hidden = !$('caveBar').hidden; return true;
+}
+function caveStatus(C) {
+  const K = C.lead ? (C.lead.king ? 'King ' : '') + C.lead.name : 'The king';
+  switch (C.state) { case 'new': return 'A cave has appeared'; case 'look': return C.scouted ? `${K} returns to call his men` : `${K} is scouting the cave`; case 'call': case 'meet': return `${K} is calling his men to a meeting`; case 'idle': return 'The men are not ready yet'; case 'march': return `${C.party.length} men march to the cave`;
+    case 'raid': { const s = C.stages[C.i]; return `Stage ${C.i + 1}/${C.stages.length}: ${s.t === 'mob' ? s.n + ' ' + s.name : s.name}`; } case 'won': return `Victory! ${C.gold}g won`; case 'failed': return 'Raid failed. Rescuers are on the way'; default: return 'The wounded are out of the cave'; }
+}
+const MONC = {}, MANC = new Map();
+function monSprite(key, v, tint) {
+  const id = key + v + (tint || ''); if (MONC[id]) return MONC[id];
+  const M = MON[key], H = M.g.length, Wd = Math.max(...M.g.map(r => r.length)), legs = M.legs === undefined ? 2 : M.legs, c = document.createElement('canvas'); c.width = Wd + 2; c.height = H + 1; const g = c.getContext('2d'), k = tint === 'D' ? .6 : 1;
+  M.g.forEach((row, y) => { const leg = y >= H - legs, oy = !leg && (v === 'b' || v === 'w2') ? 1 : 0, ox = leg && y === H - 1 ? (v === 'w1' ? 1 : v === 'w2' ? -1 : 0) : 0; for (let x = 0; x < row.length; x++) { const col = M.p[row[x]]; if (!col) continue; g.fillStyle = tint === 'W' ? '#fff' : `rgb(${col[0] * k | 0},${col[1] * k | 0},${col[2] * k | 0})`; g.fillRect(x + 1 + ox, y + oy, 1, 1); } });
+  return MONC[id] = c;
+}
+function manSprite(m, walking, t, tint) {
+  const fe = Object.create(m); fe.act = null; fe.moving = walking; fe.walkT = t; fe.fx = 1; fe.fy = 1; fe.sack = null; fe.z = 0; fe.hidden = false; fe.limping = false;
+  const f = m.king ? kingFrame(fe) : archerFrame(fe), id = tint || 'n'; let e = MANC.get(f); if (!e) MANC.set(f, e = {}); if (e[id]) return e[id];
+  let x0 = 99, x1 = -99; for (const p of f.pts) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; }
+  const c = document.createElement('canvas'); c.width = x1 - x0 + 3; c.height = f.h + 2; const g = c.getContext('2d'), k = tint === 'D' ? .6 : 1;
+  for (const [dx, up, r, gg, b] of f.pts) { g.fillStyle = tint === 'W' ? '#fff' : `rgb(${r * k | 0},${gg * k | 0},${b * k | 0})`; g.fillRect(dx - x0 + 1, c.height - 1 - up, 1, 1); }
+  return e[id] = c;
+}
+// one animated figure in the dungeon bar: idle breathing, walk, attack, damage, weak, death and a win dance
+function drawActor(g, get, x, fy, sc, a, t, dir) {
+  let v = 'a', dx = 0, dy = 0, rot = 0, al = a.alpha === undefined ? 1 : a.alpha, tint = '', flip = false;   // monsters are drawn facing left, men facing right
+  if (a.a === 'idle') v = Math.sin(t * 3.2 + x) > .2 ? 'b' : 'a';
+  else if (a.a === 'walk') { v = Math.floor(t * 7) % 2 ? 'w1' : 'w2'; }
+  else if (a.a === 'atk') { const p = a.p, l = p < .25 ? p / .25 : p < .45 ? 1 : p < .8 ? 1 - (p - .45) / .35 : 0; dx += dir * l * 5 * sc; dy -= Math.sin(Math.min(1, p / .45) * Math.PI) * 2 * sc; v = l > .5 ? 'w1' : 'a'; }
+  else if (a.a === 'weak') { v = Math.sin(t * 6) > 0 ? 'b' : 'a'; tint = 'D'; dx += (Math.floor(t * 16) % 2) * sc * .5; dy += sc; }
+  else if (a.a === 'dead') { rot = Math.min(1, a.p); al *= 1 - .5 * Math.min(1, a.p); tint = a.p > .3 ? 'D' : ''; }
+  else if (a.a === 'win') { dy -= Math.abs(Math.sin(t * 7 + x)) * 4 * sc; if (Math.floor(t * 2.5 + x) % 2) flip = !flip; }
+  if (a.hit !== undefined && a.hit >= 0 && a.hit < .32) { dx -= dir * (a.hit < .14 ? 3 : 1.5) * sc; if (a.hit < .14) tint = 'W'; }
+  const c = get(v, tint); g.save(); g.globalAlpha = al; g.translate(Math.round(x + dx), Math.round(fy + dy));
+  if (rot) { g.translate(0, -c.width * sc * .25 * rot); g.rotate(-dir * rot * Math.PI / 2); }
+  g.scale(flip ? -sc : sc, sc); g.drawImage(c, -c.width / 2, -c.height); g.restore();
+}
+function drawCaveBar() {
+  const bar = $('caveBar'); if (bar.hidden) return; const C = W && W.cave; if (!C) { bar.hidden = true; return; }
+  const cvs = $('caveCv'), g = cvs.getContext('2d'), Wd = cvs.width, Hh = cvs.height, FY = Hh - 16, t = performance.now() / 1000, n = C.stages.length;
+  g.imageSmoothingEnabled = false; g.clearRect(0, 0, Wd, Hh);
+  const bg = g.createLinearGradient(0, 0, 0, Hh); bg.addColorStop(0, '#1a1626'); bg.addColorStop(1, '#0c0a14'); g.fillStyle = bg; g.fillRect(0, 0, Wd, Hh);
+  g.fillStyle = '#2a2433'; for (let i = 0; i < 40; i++) g.fillRect((hash2(i, 3, 1) * Wd) | 0, 30 + (hash2(i, 7, 2) * (FY - 40)) | 0, 3 + (hash2(i, 1, 4) * 5 | 0), 2);
+  g.fillStyle = '#3a3140'; g.fillRect(0, FY, Wd, 3); g.fillStyle = '#231d2b'; g.fillRect(0, FY + 3, Wd, Hh - FY);
+  const X = i => 190 + i * (Wd - 290) / Math.max(1, n - 1), stop = i => X(i) - (C.stages[i].t === 'boss' ? 96 : 80), raid = ['raid', 'won', 'failed', 'done'].includes(C.state);
+  g.fillStyle = '#5b4d63'; for (let i = 0; i < n; i++) { g.fillRect(X(i) - 3, FY + 8, 6, 3); if (i) g.fillRect(X(i - 1) + 6, FY + 9, X(i) - X(i - 1) - 12, 1); }
+  if (raid) { g.fillStyle = '#f6c040'; g.fillRect(70, FY + 9, Math.max(0, (C.state === 'raid' ? (C.ph === 'walk' ? (C.i ? X(C.i - 1) : 70) + (X(C.i) - (C.i ? X(C.i - 1) : 70)) * Math.min(1, C.pt / 3.2) : X(C.i)) : X(Math.min(C.i, n - 1))) - 70), 1); }
+  const now = simTime, active = C.state === 'raid' ? C.i : -1;
+  C.stages.forEach((s, i) => {
+    const x = X(i), M = MON[s.k], sc = s.t === 'boss' ? 4 : s.t === 'mob' ? 3 : 3, get = (v, tn) => monSprite(s.k, v, tn);
+    if (s.t === 'mob' || s.t === 'boss') {
+      const cnt = Math.min(3, s.n || 1), fight = i === active && C.ph === 'fight';
+      for (let j = cnt - 1; j >= 0; j--) {
+        const px = x + j * 20 - (cnt - 1) * 6; let a;
+        if (s.done) a = { a: 'dead', p: (now - s.doneAt) / .7 + j * .0 };
+        else if (C.state === 'failed' && i === C.i) a = { a: 'win' };
+        else if (fight) { const ap = (now - (C.fAtkAt || -9)) / .9, hit = now - (C.fHitAt || -9); a = ap >= 0 && ap < 1 && j === 0 ? { a: 'atk', p: ap, hit } : s.hp < s.max * .3 ? { a: 'weak', hit } : { a: 'idle', hit }; }
+        else a = { a: 'idle', alpha: raid || i === 0 ? 1 : .9 };
+        drawActor(g, get, px, FY, sc, a, t, -1);
+      }
+      if (!s.done && (s.n || 1) > 1) { g.fillStyle = '#e9e2c8'; g.font = '600 11px Poppins,sans-serif'; g.textAlign = 'center'; g.fillText('×' + s.n, x + 4, FY + 13); }
+      if (fight) { const bw = s.t === 'boss' ? 90 : 60, top = FY - M.g.length * sc - 12; g.fillStyle = '#000'; g.fillRect(x - bw / 2 - 1, top - 1, bw + 2, 7); g.fillStyle = '#5a1a1a'; g.fillRect(x - bw / 2, top, bw, 5); g.fillStyle = s.t === 'boss' ? '#ff5a3c' : '#e8443a'; g.fillRect(x - bw / 2, top, bw * Math.max(0, s.hp / s.max), 5); }
+      if (s.t === 'boss' && !s.done) { g.fillStyle = '#ff7a5c'; g.font = '700 11px Poppins,sans-serif'; g.textAlign = 'center'; g.fillText('BOSS', x, FY + 13); }
+    } else drawActor(g, get, x, FY - (s.done ? 0 : Math.abs(Math.sin(t * 2.4 + i)) * 3), sc, { a: 'still', alpha: s.done ? .3 : 1 }, t, 1);
+  });
+  if (raid && C.party.length) {
+    let px; const fightNow = C.state === 'raid' && C.ph === 'fight';
+    if (C.state === 'raid') px = C.ph === 'walk' ? (C.i ? stop(C.i - 1) : 60) + (stop(C.i) - (C.i ? stop(C.i - 1) : 60)) * Math.min(1, C.pt / 3.2) : stop(C.i); else px = stop(Math.min(C.i, n - 1));
+    C.party.forEach((p, j) => {
+      const m = p.m, x = px - j * 21, walking = C.state === 'raid' && C.ph === 'walk' && !p.out; let a;
+      if (p.out) a = { a: 'dead', p: (now - (p.outAt || 0)) / .6 };
+      else if (C.state === 'won') a = { a: 'win' };
+      else if (fightNow) { const ap = (now - (C.pAtkAt || -9)) / .7, hit = now - (p.hitAt || -9); a = ap >= 0 && ap < 1 ? { a: 'atk', p: (ap + j * .13) % 1, hit } : m.health < 35 ? { a: 'weak', hit } : { a: 'idle', hit }; }
+      else a = m.health < 35 ? { a: 'weak' } : { a: walking ? 'walk' : 'idle' };
+      drawActor(g, (v, tn) => manSprite(m, walking, t + j * .2, tn), x, FY + (a.a === 'idle' && Math.sin(t * 3 + j) > .3 ? 1 : 0), 3, a, t, 1);
+      if (!p.out && C.state === 'raid') { g.fillStyle = '#000'; g.fillRect(x - 7, FY - 66, 14, 4); g.fillStyle = m.health > 50 ? '#58d05c' : m.health > 30 ? '#f0c040' : '#e8443a'; g.fillRect(x - 6, FY - 65, 12 * Math.max(0, Math.min(1, m.health / 100)), 2); }
+    });
+    if (fightNow && now - (C.fHitAt || -9) < .18) { const x = X(C.i) - 22; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(x, FY - 26, 16, -1, 1); g.stroke(); }
+    if (C.note && now - C.note.at < 2.2) { g.fillStyle = '#ffe680'; g.font = '700 15px Poppins,sans-serif'; g.textAlign = 'center'; g.fillText(C.note.text, px, FY - 72 - (now - C.note.at) * 8); }
+  }
+  g.textAlign = 'left'; g.fillStyle = '#f6c040'; g.font = '700 13px Poppins,sans-serif'; g.fillText('DUNGEON QUEST', 64, 22); const tw = g.measureText('DUNGEON QUEST').width; g.fillStyle = '#e9e2c8'; g.font = '500 13px Poppins,sans-serif'; g.fillText('·  ' + caveStatus(C), 64 + tw + 8, 22);
+  if (raid && C.loot) { g.textAlign = 'right'; g.fillStyle = '#ffe680'; g.font = '600 13px Poppins,sans-serif'; g.fillText(`Loot ${C.loot}g`, Wd - 84, 22); }
+}
+
 // ================= ducks, fish, wild cows and chickens; the farmers' pens =================
 const CPAL = { w: [245, 245, 238], y: [246, 204, 70], o: [232, 136, 44], g: [38, 112, 64], b: [128, 92, 56], d: [70, 50, 34], k: [34, 34, 40], p: [244, 168, 180], P: [214, 118, 138], r: [206, 52, 44], s: [150, 164, 186], f: [84, 120, 176], F: [44, 72, 124], e: [16, 16, 20], n: [176, 120, 74], t: [226, 226, 232] };
 const CSPR = {
@@ -4056,7 +4297,7 @@ function endAssault() {                                  // back home: your own 
   info(sp.r.win ? 'Victory!' : 'Defeat', sp.resHtml);
 }
 function updateSacks(dt) {
-  updateTreasure(dt); updateCrit(dt); if (SPEC) specTick();
+  updateTreasure(dt); updateCave(dt); updateCrit(dt); if (SPEC) specTick();
   for (const k of W.sacks) {
     const c = k.carrier;
     if (c) { k.x = c.x; k.y = c.y; if (isDown(c) || (c.act && c.act.type === 'captive') || (!c.enemy && !W.archers.includes(c))) dropSack(c, isDown(c) ? 'as he falls' : ''); }
@@ -4069,7 +4310,7 @@ function updateSacks(dt) {
     const r = W.enemies.filter(e => fighter(e) && !e.sack && (!e.act || (e.act.type === 'retreat' && dist(e, k) < 6)) && dist(e, k) < 9 && !W.archers.some(b => targetable(b) && dist(b, k) < 3)).sort((p, q) => dist(p, k) - dist(q, k))[0];
     if (r && leaving) { r.act = { type: 'grab', phase: 'go', t: 0, sack: k }; k.claim = r; continue; }
     if (W.enemies.some(e => fighter(e) && dist(e, k) < 6)) continue;
-    const m = W.archers.filter(b => standing(b) && !b.sack && b.health > 30 && !(b.act && ['duel', 'melee', 'retreat', 'aid', 'bind', 'escort', 'tfight', 'flee', 'guard', 'down', 'recover', 'retrieve'].includes(b.act.type)) && !(b.act && b.act.phase === 'sleep')).sort((p, q) => dist(p, k) - dist(q, k))[0];
+    const m = W.archers.filter(b => standing(b) && !b.sack && b.health > 30 && !b.hidden && !(b.act && ['duel', 'melee', 'retreat', 'aid', 'bind', 'escort', 'tfight', 'flee', 'guard', 'down', 'recover', 'retrieve', 'cavelook', 'cavemeet', 'dungeon', 'caverescue', 'cavewin'].includes(b.act.type)) && !(b.act && b.act.phase === 'sleep')).sort((p, q) => dist(p, k) - dist(q, k))[0];
     if (!m || dist(m, k) > 30) continue;
     if (m.act && m.act.type === 'hunt') m.act.party.forEach(endAct);
     endAct(m); m.act = { type: 'retrieve', phase: 'go', t: 0, sack: k }; k.claim = m;
@@ -4700,7 +4941,7 @@ function render() {
   for (const a of W.archers) if (a.act && a.act.type === 'recover' && a.act.long) drawSickBed(a);
   { const K = W.king, ka = K && K.act; if (ka && ka.type === 'ksleep' && ka.bed && !ka.bed.on && (ka.phase === 'sleep' || dist(K, ka.bed) < 2.5)) drawStrawBed(ka.bed.x, ka.bed.y, 3); }
   if (W.bandits && (W.bandits.fighting || W.bandits.state !== 'hide')) drawFire(W.bandits.fire);
-  if (!(editMode && editLevel < 0)) { drawTableFood(); drawSacks(); drawCrit(); }
+  if (!(editMode && editLevel < 0)) { drawTableFood(); drawSacks(); drawCave(); drawCrit(); }
   const ents = [...W.archers, ...W.animals, ...W.enemies, ...(W.bandits && !W.bandits.fighting ? W.bandits.m : [])];
   for (const e of ents) if (e.z === 0 && !e.hidden && !veiled(e)) shadowAt(e.x, e.y, e.kind === 'troll' ? 17 : e.kind === 'boar' || e.kind === 'deer' || e.kind === 'wolf' ? 6 : 4);
   for (const e of W.animals) if (e.kind === 'eagle' && e.z > 0 && e.state !== 'perch') shadowAt(e.x, e.y, 3, .85);
@@ -4984,6 +5225,11 @@ function actText(a) {
     case 'kcr': return ac.phase === 'use' ? 'In the CR' : 'Walking to the CR';
     case 'ksleep': return ac.phase === 'sleep' ? 'Asleep in his castle' : 'Retiring to his bed in the castle';
     case 'kguard': return ac.phase === 'go' ? 'Going to guard the king' : 'Guarding the sleeping king';
+    case 'cavelook': return ac.phase === 'back' ? 'Heading back to call his men' : 'Investigating the cave';
+    case 'cavemeet': return ac.phase === 'lead' ? 'Calling a meeting about the cave' : 'At the meeting about the cave raid';
+    case 'dungeon': return ac.phase === 'inside' ? 'Raiding the cave' : 'Marching to the cave';
+    case 'caverescue': return 'Rescuing the wounded from the cave';
+    case 'cavewin': return 'Celebrating the cave victory';
     case 'kstroll': return ac.phase === 'look' ? 'Inspecting his castle' : 'Walking round his castle';
     case 'korder': return ac.phase === 'speak' ? 'Giving the commander his orders' : 'Looking for the commander';
     case 'throne': return ac.phase === 'go' ? 'Going to the throne' : 'Sitting on the throne';
@@ -5060,7 +5306,7 @@ function step(dt) {
 function tick(now) {
   const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
   if (playing) { let rem = dt * speed; while (rem > 0) { const s = Math.min(.05, rem); step(s); rem -= s; } }
-  render(); drawSky(now);
+  render(); drawSky(now); drawCaveBar();
   if ((cardT -= dt) <= 0) { updateCards(); cardT = .2; }
   if ((skyT -= dt) <= 0) { skyUpdate(); skyT = .5; }
   requestAnimationFrame(tick);
@@ -5206,7 +5452,7 @@ cv.addEventListener('pointerdown', ev => {
 });
 cv.addEventListener('pointerup', ev => {
   if (editMode || !drag) return;
-  if (!drag.moved) { selected = pickAt(ev); if (selected) camC = null; }
+  if (!drag.moved) { if (caveTap(ev)) { drag = null; return; } selected = pickAt(ev); if (selected) camC = null; }
   drag = null;
 });
 cv.addEventListener('pointermove', ev => {
@@ -5270,6 +5516,7 @@ toolsEl.querySelectorAll('[data-level]').forEach(b => b.addEventListener('click'
   ask('Upgrade the castle', `Unlock ${LEVELS[L]} for ${FLOOR_PRICE}g? You can then build on it for the normal block prices.`, 'Unlock for ' + FLOOR_PRICE + 'g', () => { W.stash.gold -= FLOOR_PRICE; W.floors[L] = true; log(`The masons open up ${LEVELS[L]} for building (-${FLOOR_PRICE}g).`); saveGame(); go(); });
 }));
 zoomBtn.addEventListener('click', () => setZoom(!zoom));
+$('caveX').addEventListener('click', () => { $('caveBar').hidden = true; });
 $('zin').addEventListener('click', () => setZoomLevel(zi + 1));
 function setViewLevel(L) { viewLevel = L; needRebuild = true; document.querySelectorAll('[data-view]').forEach(b => { b.classList.toggle('on', +b.dataset.view === L); b.setAttribute('aria-pressed', String(+b.dataset.view === L)); }); skyUpdate(); }
 document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => setViewLevel(+b.dataset.view)));
@@ -5379,7 +5626,7 @@ function initUI() {
   $('mOrient').addEventListener('click', () => { const land = !wantLand(); try { localStorage.setItem(ORI_KEY, land ? 'landscape' : 'portrait'); } catch (e) {} if (!land) { try { screen.orientation.unlock(); } catch (e) {} } else if (matchMedia('(pointer: coarse)').matches) goFull(); closePanels(); applyOrient(); toast(land ? 'Landscape view. Turn your phone sideways.' : 'Upright view. Turn it back any time from the Menu.'); });
   applyOrient();
   $('mHelp').addEventListener('click', () => info('How to play', `<p style="margin:0 0 8px;color:var(--stone);line-height:1.45">Your men think for themselves: they hunt, cook, eat, rest, patrol and fight. You decide what to <b>build</b> and who to <b>recruit</b>.</p>
-    <div class="prices"><span>Gold</span><span>Kept in the stash chest. Raiders will try to carry it off.</span><span>Earning</span><span>1g for every animal hunted, a rare treasure chest your men fetch home (20 to 50g, about one every three days), and ${DAY_GOLD}g each new day.</span><span>Recruit</span><span>Hire men from the Recruit shop, up to ${MAX_MEN}.</span><span>Build</span><span>Pick a block, then tap or drag on the grid. Each tile costs gold.</span><span>Floors</span><span>2F, 3F, 4F and the dungeon each cost ${FLOOR_PRICE}g to unlock.</span><span>Rooms</span><span>Kitchen, food storage and dining table keep the company fed.</span><span>Look around</span><span>Zoom with + and −, drag to pan, tap a man to follow him.</span></div>`));
+    <div class="prices"><span>Gold</span><span>Kept in the stash chest. Raiders will try to carry it off.</span><span>Earning</span><span>1g for every animal hunted, a rare treasure chest your men fetch home (20 to 50g, about one every three days), a cave to raid every two days with monsters, loot and a boss, and ${DAY_GOLD}g each new day.</span><span>Recruit</span><span>Hire men from the Recruit shop, up to ${MAX_MEN}.</span><span>Build</span><span>Pick a block, then tap or drag on the grid. Each tile costs gold.</span><span>Floors</span><span>2F, 3F, 4F and the dungeon each cost ${FLOOR_PRICE}g to unlock.</span><span>Rooms</span><span>Kitchen, food storage and dining table keep the company fed.</span><span>Look around</span><span>Zoom with + and −, drag to pan, tap a man to follow him.</span></div>`));
   $('mPrices').addEventListener('click', () => info('Price list', `<div class="prices">${Object.keys(UNIT_PRICE).map(u => `<span>${UNIT_INFO[u][0]}<b>${UNIT_PRICE[u]}g</b></span>`).join('')}${Object.keys(PRICE).filter(t => t !== 'erase').map(t => `<span>${TOOLS[t]}<b>${PRICE[t] ? PRICE[t] + 'g' : 'Free'}</b></span>`).join('')}<span>Unlock a floor or the dungeon<b>${FLOOR_PRICE}g</b></span></div>`));
   $('mNew').addEventListener('click', () => { closePanels(); ask('New game', 'Start over with a fresh starter pack and new terrain? Your current castle and company will be lost.', 'Start a new game', startNew); });
   if (hadSave) { $('tPlay').textContent = 'Continue'; $('tNew').hidden = false; }
