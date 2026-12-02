@@ -1139,7 +1139,7 @@ function newGame() {
   for (const a of W.archers) if (!walkable(a.x, a.y)) Object.assign(a, spotNear(a, 2));
   saveGame();
 }
-function saveGame() { if (!W || window.__cwLock) return; try { localStorage.setItem(GAME_KEY, JSON.stringify({ v: 1, gold: W.stash.gold, men: W.archers.map(a => ({ n: a.name, u: a.unit || null })), floors: W.floors, t: simTime, food: W.food, king: W.king ? W.king.name : null, tr: W.treasureCD, cv: W.caveDay | 0, xp: W.xp | 0, hang: W.hanged || [], pens: (W.pens || []).map(p => ({ t: p.type, x: p.x, y: p.y, n: p.n, d: p.d | 0 })) })); } catch (e) {} }
+function saveGame() { if (!W || window.__cwLock) return; try { localStorage.setItem(GAME_KEY, JSON.stringify({ v: 1, gold: W.stash.gold, men: W.archers.map(a => ({ n: a.name, u: a.unit || null })), floors: W.floors, t: simTime, food: W.food, king: W.king ? W.king.name : null, tr: W.treasureCD, cv: W.caveDay | 0, cvs: (W.caves || []).map(c => [c.x, c.y]), xp: W.xp | 0, hang: W.hanged || [], pens: (W.pens || []).map(p => ({ t: p.type, x: p.x, y: p.y, n: p.n, d: p.d | 0 })) })); } catch (e) {} }
 function loadGame() { try { const o = JSON.parse(localStorage.getItem(GAME_KEY) || 'null'); return o && o.v === 1 && Array.isArray(o.men) ? o : null; } catch (e) { return null; } }
 let W, simTime = 0, selected = null, hovered = null, aidN = 0;
 function newArcher(name, x, y, energy, hunger, thirst, social, meat) {
@@ -1784,6 +1784,7 @@ function newWorld(save) {
   W.crit = []; W.schools = []; W.pens = save && Array.isArray(save.pens) ? save.pens.filter(p => p && PEN[p.t]).map(p => ({ type: p.t, x: p.x | 0, y: p.y | 0, n: (p.n && p.n.length ? p.n : [{ age: 2, m: 6 }]).map(q => ({ age: q.age | 0, m: q.m | 0 || 6 })), d: p.d | 0, vis: [] })) : []; stockWild();
   W.hanged = save && Array.isArray(save.hang) ? save.hang.filter(h => h && h.until > (save.t || 0)) : [];
   if (save && save.cv) W.caveDay = save.cv;
+  if (save && Array.isArray(save.cvs) && save.cvs.length) W._cvs = save.cvs.slice(0, 2);
   if (save && save.king) { const K = W.archers.find(a => a.name === save.king); if (K) { W.king = K; K.king = true; K.unit = 'sword'; W.age = 300; } }   // the crowned king keeps his crown
   simTime = save && save.t > 0 ? +save.t : 0; selected = null;   // pick up at the very hour the player left off logEl.innerHTML = '';
   for (const a of W.archers) W.seen[a.id].t = simTime;
@@ -3822,26 +3823,31 @@ const cavePower = m => (m.king ? 14 : CAVE_POW[m.unit] || 8) * (.5 + m.health / 
 const CAVE_PRE = ['new', 'look', 'call', 'meet', 'idle'];
 function caveMouth(C) { return C.mouth || (C.mouth = spotNear({ x: C.x + .9, y: C.y + 1.3 }, 1.8) || { x: C.x + .9, y: C.y + 1.3 }); }
 function caveMeet(C) { if (!C.meet) { const T = thronePos(); C.meet = spotNear({ x: T.x + 1.2, y: T.y + 1.7 }, 2.5) || { x: T.x, y: T.y }; } return C.meet; }
-function spawnCave(at) {
-  let p = at; const T = thronePos();
-  if (!p) for (let i = 0; i < 80 && !p; i++) { const c = { x: Math.floor(rnd(2, GX - 3)), y: Math.floor(rnd(11, GY - 3)) }, d = dist(c, T); if (d > 9 && d < 26 && walkable(c.x + .5, c.y + .5) && walkable(c.x + .9, c.y + 1.3) && lakeN(c.x, c.y) > 1.6 && !BUILD.has('0,' + c.x + ',' + c.y) && !(W.pens || []).some(q => Math.abs(q.x - c.x) < 4 && Math.abs(q.y - c.y) < 3)) p = c; }
+function spawnCave(at, quiet) {
+  let p = at; const T = thronePos(); W.caves = (W.caves || []).filter(c => c);
+  if (!p) for (let i = 0; i < 80 && !p; i++) { const c = { x: Math.floor(rnd(2, GX - 3)), y: Math.floor(rnd(11, GY - 3)) }, d = dist(c, T); if (d > 9 && d < 26 && walkable(c.x + .5, c.y + .5) && walkable(c.x + .9, c.y + 1.3) && lakeN(c.x, c.y) > 1.6 && !W.caves.some(o => dist(o, c) < 7) && !BUILD.has('0,' + c.x + ',' + c.y) && !(W.pens || []).some(q => Math.abs(q.x - c.x) < 4 && Math.abs(q.y - c.y) < 3)) p = c; }
   if (!p) return null;
   const n = 3 + Math.floor(Math.random() * 3), allMon = Math.random() < .3, stages = [], mobs = ['goblin', 'slime', 'bandit', 'orc', 'ogre'];
   for (let i = 0; i < n; i++) { const r = Math.random(); if (allMon || r < .58 || (i === n - 1 && !stages.some(s => s.t === 'mob'))) { const k = pick(mobs), M = MON[k]; stages.push({ t: 'mob', k, n: M.n[0] + Math.floor(Math.random() * (M.n[1] - M.n[0] + 1)), name: M.name }); } else if (r < .82) stages.push({ t: 'treasure', k: 'chest', gold: 12 + Math.floor(Math.random() * 24), name: 'a treasure chest' }); else stages.push({ t: 'item', k: 'potion', what: Math.random() < .6 ? 'potion' : 'meat', name: 'a supply drop' }); }
   const b = pick(['bossorc', 'cyclops', 'snake', 'dragon', 'bossbandit']); stages.push({ t: 'boss', k: b, n: 1, name: MON[b].name });
-  W.cave = { x: p.x, y: p.y, born: simTime, state: 'new', stages, i: 0, loot: 0, food: 0, party: [], danger: rnd(.8, 1.15) }; W.caveDay = dayNum(simTime);
-  log(`⛰ A cave has opened ${place(p)}. Something stirs inside: a dungeon quest for the company.`); toast('A cave has appeared! Tap it to follow the dungeon quest.');
-  return W.cave;
+  const C = { x: p.x, y: p.y, born: simTime, state: 'new', stages, i: 0, loot: 0, food: 0, party: [], danger: rnd(.8, 1.15) }; W.caves.push(C);
+  if (!W.cave || !W.caves.includes(W.cave)) W.cave = C;   // W.cave is the one quest the company is working on
+  if (!quiet) { W.caveDay = dayNum(simTime); log(`⛰ A cave has opened ${place(p)}. Something stirs inside: a dungeon quest for the company.`); toast('A cave has appeared! Tap it to follow the dungeon quest.'); }
+  return C;
 }
 function caveFree(b, C) { return !b.king && b !== C.lead && standing(b) && !b.hidden && !b.sack && b.health > 55 && b.energy > 20 && !(b.act && (['duel', 'melee', 'retreat', 'aid', 'bind', 'escort', 'tfight', 'flee', 'guard', 'kguard', 'down', 'recover', 'retrieve', 'fight', 'captive', 'hunt', 'search', 'dungeon', 'caverescue', 'cavemeet'].includes(b.act.type) || b.act.phase === 'sleep')); }
 function caveOut(C, m, i) { const M = caveMouth(C), q = spotNear({ x: M.x + (i % 3 - 1) * .7, y: M.y + .2 + Math.floor(i / 3) * .6 }, 1.2) || M; m.x = q.x; m.y = q.y; m.z = 0; m.hidden = false; W.seen[m.id] = { x: m.x, y: m.y, t: simTime }; }
 function caveCancel(C) { for (const a of W.archers) if (a.act && ['cavelook', 'cavemeet'].includes(a.act.type)) endAct(a); C.called = null; C.talk = undefined; }
 function updateCave(dt) {
   if (SPEC || !W || !W.archers) return;
-  const C = W.cave, day = dayNum(simTime), tod = simTime % CYCLE;
-  if (!C) { if (day % 2 === 0 && W.caveDay !== day && !nightTime() && tod > 20 && tod < 200 && !W.raid && W.archers.length >= 3) spawnCave(); return; }
+  const day = dayNum(simTime), tod = simTime % CYCLE; W.caves = W.caves || [];
+  if (W._cvs) { const l = W._cvs; W._cvs = null; for (const [x, y] of l) if (W.caves.length < 2) spawnCave({ x, y }, true); }   // caves still standing from the last visit
+  // from day 2 on, a new cave every second day; unbeaten caves stay, two at most
+  if (day % 2 === 0 && W.caveDay !== day && W.caves.length < 2 && !nightTime() && tod > 20 && tod < 200 && !W.raid && W.archers.length >= 3) { if (!spawnCave()) W.caveDay = day; }
+  if (W.cave && !W.caves.includes(W.cave)) W.cave = null;
+  if (!W.cave || (W.cave.state === 'idle' && simTime < (W.cave.wait || 0) - 60)) { const alt = W.caves.find(c => c !== W.cave && CAVE_PRE.includes(c.state) && simTime >= (c.wait || 0)); if (alt) { if (W.cave) caveCancel(W.cave); W.cave = alt; } else if (!W.cave && W.caves.length) W.cave = W.caves[0]; }
+  const C = W.cave; if (!C) return;
   if (CAVE_PRE.includes(C.state)) {
-    if (simTime > C.born + 1.6 * CYCLE) { caveCancel(C); W.cave = null; log('The cave mouth crumbles shut before anyone dares enter.'); return; }
     if (nightTime() || W.raid) { if (C.state !== 'new' && C.state !== 'idle') { caveCancel(C); C.state = C.scouted ? 'idle' : 'new'; C.wait = simTime + 30; } return; }
   }
   const L = C.lead, K = L && (L.king ? 'King ' : '') + L.name;
@@ -3888,7 +3894,7 @@ function updateCave(dt) {
       C.state = 'raid'; C.i = 0; C.ph = 'walk'; C.pt = 0; log(`${n} men light their torches and step into the cave.`);
     }
   } else if (C.state === 'raid') caveSim(C, dt);
-  else if (C.state === 'won') { if ((C.endT += dt) > 30) { W.cave = null; log('Emptied of gold and monsters, the cave falls in on itself.'); } }
+  else if (C.state === 'won') { if ((C.endT += dt) > 30) { W.caves = W.caves.filter(c => c !== C); W.cave = null; if (W.caveView === C) W.caveView = null; log('Emptied of gold and monsters, the cave falls in on itself.'); saveGame(); } }
   else if (C.state === 'failed') {
     C.endT += dt; for (const p of C.party) W.seen[p.m.id] = { x: C.x, y: C.y, t: simTime };
     const going = W.archers.filter(a => a.act && a.act.type === 'caverescue');
@@ -3902,7 +3908,10 @@ function updateCave(dt) {
       log(going.length ? `${going.map(a => a.name).join(' and ')} drag${going.length > 1 ? '' : 's'} ${C.party.map(p => p.m.name).join(', ')} out of the cave. They need carrying home.` : `${C.party.map(p => p.m.name).join(', ')} crawl out of the cave on their own, badly hurt.`);
       going.forEach(endAct); C.state = 'done'; C.endT = 0;
     }
-  } else if (C.state === 'done') { if ((C.endT += dt) > 25) { W.cave = null; log('The cave mouth crumbles shut. Its monsters keep their gold, for now.'); } }
+  } else if (C.state === 'done') { if ((C.endT += dt) > 25) {   // the cave stays: its monsters regroup and the men will try again another day
+      for (const st of C.stages) { st.done = false; delete st.hp; delete st.max; } Object.assign(C, { state: 'idle', wait: simTime + rnd(.5, .8) * CYCLE, i: 0, loot: 0, food: 0, party: [], ph: null, note: null, rescLog: false, rescT: 0, scouted: true, called: null, talk: undefined });
+      log('The monsters hold the cave. The company will gather its strength and try again.');
+    } }
 }
 function caveSim(C, dt) {
   for (const p of C.party) W.seen[p.m.id] = { x: C.x, y: C.y, t: simTime };
@@ -3948,16 +3957,16 @@ function updateCaveAct(a, ac, dt) {
     if (ac.t > 4.5) endAct(a);
   }
 }
-function drawCave() { const C = W.cave; if (!C) return; drawFrame(frame('cave', CAVE, false, CAVE_PAL), C.x + .5, C.y + .5, 0); if (CAVE_PRE.includes(C.state) && Math.floor(performance.now() / 450) % 2) drawFrame(frame('cavebang', CAVE_BANG, false, CAVE_PAL), C.x + .5, C.y + .5, 24); }
+function drawCave() { for (const C of W.caves || []) { drawFrame(frame('cave', CAVE, false, CAVE_PAL), C.x + .5, C.y + .5, 0); if (CAVE_PRE.includes(C.state) && Math.floor(performance.now() / 450) % 2) drawFrame(frame('cavebang', CAVE_BANG, false, CAVE_PAL), C.x + .5, C.y + .5, 24); } }
 function caveTap(ev) {
-  const C = W && W.cave; if (!C) return false;
-  const r = cvRect(), k = r.width / VB.w, q = ep(ev), sx = (q.x - r.left) / k + VB.x, sy = (q.y - r.top) / k + VB.y, [cx, cy] = scr(C.x + .5, C.y + .5, 0);
-  if (Math.abs(sx - cx) > 17 || sy < cy - 24 || sy > cy + 5) return false;
-  $('caveBar').hidden = !$('caveBar').hidden; return true;
+  if (!W || !(W.caves || []).length) return false;
+  const r = cvRect(), k = r.width / VB.w, q = ep(ev), sx = (q.x - r.left) / k + VB.x, sy = (q.y - r.top) / k + VB.y;
+  for (const C of W.caves) { const [cx, cy] = scr(C.x + .5, C.y + .5, 0); if (Math.abs(sx - cx) > 17 || sy < cy - 24 || sy > cy + 5) continue; const bar = $('caveBar'); bar.hidden = !bar.hidden && W.caveView === C; W.caveView = C; return true; }
+  return false;
 }
 function caveStatus(C) {
   const K = C.lead ? (C.lead.king ? 'King ' : '') + C.lead.name : 'The king';
-  switch (C.state) { case 'new': return 'A cave has appeared'; case 'look': return C.scouted ? `${K} returns to call his men` : `${K} is scouting the cave`; case 'call': case 'meet': return `${K} is calling his men to a meeting`; case 'idle': return 'The men are not ready yet'; case 'march': return `${C.party.length} men march to the cave`;
+  switch (C.state) { case 'new': return C === W.cave ? 'A cave has appeared' : 'Waiting: the company is busy with the other cave'; case 'look': return C.scouted ? `${K} returns to call his men` : `${K} is scouting the cave`; case 'call': case 'meet': return `${K} is calling his men to a meeting`; case 'idle': return C === W.cave ? 'The men are not ready yet' : 'Waiting: the company is busy with the other cave'; case 'march': return `${C.party.length} men march to the cave`;
     case 'raid': { const s = C.stages[C.i]; return `Stage ${C.i + 1}/${C.stages.length}: ${s.t === 'mob' ? s.n + ' ' + s.name : s.name}`; } case 'won': return `Victory! ${C.gold}g won`; case 'failed': return 'Raid failed. Rescuers are on the way'; default: return 'The wounded are out of the cave'; }
 }
 const MONC = {}, MANC = new Map();
@@ -4015,7 +4024,7 @@ function caveBack(Wd, Hh, FY) {                         // painted once: rock wa
   return c;
 }
 function drawCaveBar() {
-  const bar = $('caveBar'); if (bar.hidden) return; const C = W && W.cave; if (!C) { bar.hidden = true; return; }
+  const bar = $('caveBar'); if (bar.hidden) return; const C = W && ((W.caves || []).includes(W.caveView) ? W.caveView : W.cave); if (!C) { bar.hidden = true; return; }
   const cvs = $('caveCv'), g = cvs.getContext('2d'), Wd = cvs.width, Hh = cvs.height, FY = Hh - 16, t = performance.now() / 1000, n = C.stages.length;
   g.imageSmoothingEnabled = false; g.clearRect(0, 0, Wd, Hh);
   g.save(); g.globalAlpha = .1; g.drawImage(caveBack(Wd, Hh, FY), 0, 0); g.restore();   // a faint cave behind the action
@@ -5686,7 +5695,7 @@ function initUI() {
   $('mOrient').addEventListener('click', () => { const land = !wantLand(); try { localStorage.setItem(ORI_KEY, land ? 'landscape' : 'portrait'); } catch (e) {} if (!land) { try { screen.orientation.unlock(); } catch (e) {} } else if (matchMedia('(pointer: coarse)').matches) goFull(); closePanels(); applyOrient(); toast(land ? 'Landscape view. Turn your phone sideways.' : 'Upright view. Turn it back any time from the Menu.'); });
   applyOrient();
   $('mHelp').addEventListener('click', () => info('How to play', `<p style="margin:0 0 8px;color:var(--stone);line-height:1.45">Your men think for themselves: they hunt, cook, eat, rest, patrol and fight. You decide what to <b>build</b> and who to <b>recruit</b>.</p>
-    <div class="prices"><span>Gold</span><span>Kept in the stash chest. Raiders will try to carry it off.</span><span>Earning</span><span>1g for every animal hunted, a rare treasure chest your men fetch home (20 to 50g, about one every three days), a cave to raid every two days with monsters, loot and a boss, and ${DAY_GOLD}g each new day.</span><span>Recruit</span><span>Hire men from the Recruit shop, up to ${MAX_MEN}.</span><span>Build</span><span>Pick a block, then tap or drag on the grid. Each tile costs gold.</span><span>Floors</span><span>2F, 3F, 4F and the dungeon each cost ${FLOOR_PRICE}g to unlock.</span><span>Rooms</span><span>Kitchen, food storage and dining table keep the company fed.</span><span>Look around</span><span>Zoom with + and −, drag to pan, tap a man to follow him.</span></div>`));
+    <div class="prices"><span>Gold</span><span>Kept in the stash chest. Raiders will try to carry it off.</span><span>Earning</span><span>1g for every animal hunted, a rare treasure chest your men fetch home (20 to 50g, about one every three days), a cave to raid from day 2 and every second day after (two caves at most; a cave stays until its boss is beaten) with monsters, loot and a boss, and ${DAY_GOLD}g each new day.</span><span>Recruit</span><span>Hire men from the Recruit shop, up to ${MAX_MEN}.</span><span>Build</span><span>Pick a block, then tap or drag on the grid. Each tile costs gold.</span><span>Floors</span><span>2F, 3F, 4F and the dungeon each cost ${FLOOR_PRICE}g to unlock.</span><span>Rooms</span><span>Kitchen, food storage and dining table keep the company fed.</span><span>Look around</span><span>Zoom with + and −, drag to pan, tap a man to follow him.</span></div>`));
   $('mPrices').addEventListener('click', () => info('Price list', `<div class="prices">${Object.keys(UNIT_PRICE).map(u => `<span>${UNIT_INFO[u][0]}<b>${UNIT_PRICE[u]}g</b></span>`).join('')}${Object.keys(PRICE).filter(t => t !== 'erase').map(t => `<span>${TOOLS[t]}<b>${PRICE[t] ? PRICE[t] + 'g' : 'Free'}</b></span>`).join('')}<span>Unlock a floor or the dungeon<b>${FLOOR_PRICE}g</b></span></div>`));
   $('mNew').addEventListener('click', () => { closePanels(); ask('New game', 'Start over with a fresh starter pack and new terrain? Your current castle and company will be lost.', 'Start a new game', startNew); });
   if (hadSave) { $('tPlay').textContent = 'Continue'; $('tNew').hidden = false; }
