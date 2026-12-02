@@ -3917,7 +3917,7 @@ function updateCave(dt) {
   if (W._cvs) { const l = W._cvs; W._cvs = null; for (const [x, y] of l) if (W.caves.length < 2) spawnCave({ x, y }, true); }   // caves still standing from the last visit
   // from day 2 on, a new cave every second day; unbeaten caves stay, two at most
   if (day % 2 === 0 && W.caveDay !== day && W.caves.length < 2 && !nightTime() && tod > 20 && tod < 200 && !W.raid && W.archers.length >= 3) { if (!spawnCave()) W.caveDay = day; }
-  if (W.cave && !W.caves.includes(W.cave)) W.cave = null;
+  if (W.cave && !W.caves.includes(W.cave) && W.cave.state !== 'won') W.cave = null;   // a won cave is off the map but its ceremony is still to come
   if (!W.cave || (W.cave.state === 'idle' && simTime < (W.cave.wait || 0) - 60)) { const alt = W.caves.find(c => c !== W.cave && CAVE_PRE.includes(c.state) && simTime >= (c.wait || 0)); if (alt) { if (W.cave) caveCancel(W.cave); W.cave = alt; } else if (!W.cave && W.caves.length) W.cave = W.caves[0]; }
   const C = W.cave; if (!C) return;
   if (CAVE_PRE.includes(C.state)) {
@@ -3988,9 +3988,9 @@ function updateCave(dt) {
 }
 function caveCeremony(C, dt) {                           // the chest goes home, then the king thanks the victors before the throne
   C.endT += dt;
-  const end = msg => { for (const a of W.archers) if (a.act && (a.act.type === 'cavehome' || (a.act.type === 'cavemeet' && a === C.lead))) { const k = a.king; endAct(a); if (k) a.act = { type: 'throne', phase: 'go', t: 0, dur: rnd(60, 160) }; } W.caves = W.caves.filter(c => c !== C); W.cave = null; if (W.caveView === C) W.caveView = null; log(msg); saveGame(); };
+  const end = msg => { for (const a of W.archers) if (a.act && (a.act.type === 'cavehome' || (a.act.type === 'cavemeet' && a === C.lead))) { const k = a.king; endAct(a); if (k) a.act = { type: 'throne', phase: 'go', t: 0, dur: rnd(60, 160) }; } W.caves = W.caves.filter(c => c !== C); W.cave = null; if (W.caveView === C) W.caveView = null; if (msg) log(msg); saveGame(); };
   const heroes = C.heroes = (C.heroes || []).filter(m => W.archers.includes(m)), M = caveMeet(C);
-  if (!heroes.length || simTime > C.wonAt + 1.2 * CYCLE) return end('Emptied of gold and monsters, the cave falls in on itself.');
+  if (!heroes.length || simTime > C.wonAt + 1.2 * CYCLE) return end('');
   const delivered = !W.sacks.includes(C.chest); if (delivered && C.delivAt === undefined) C.delivAt = C.endT;
   if (C.cer === undefined) {
     if (nightTime() || W.raid) return;
@@ -4008,7 +4008,7 @@ function caveCeremony(C, dt) {                           // the chest goes home,
   C.cer += dt; const K = C.lead, men = C.cerMen.filter(m => m.act && m.act.type === 'cavehome');
   if (!C.c1 && C.cer > 3.2) { C.c1 = true; men.forEach(m => { m.act.cheer = true; say(m, pick(['For the king!', 'For the castle!', 'Long live the king!', 'It was an honour, sire.']), 2.4, true); }); }
   if (!C.c2 && C.cer > 6) { C.c2 = true; if (K && K.act && K.act.type === 'cavemeet') say(K, 'Five gold to each of you, and a feast tonight!', 3, true); men.forEach(m => { m.gold += 5; W.floaters.push({ x: m.x, y: m.y, z: 18, text: '+5g', t: 0 }); }); addXP(10); sfx('coin'); log(`👑 Before the throne, ${K ? (K.king ? 'King ' : '') + K.name : 'the company'} thanks ${men.map(m => m.name).join(', ') || 'the victors'} for clearing the cave and rewards each man with 5 gold.`); }
-  if (C.cer > 9.5) end('With its gold won and its monsters slain, the cave falls in on itself.');
+  if (C.cer > 9.5) end('The ceremony ends and the victors go back to their duties.');
 }
 function caveSim(C, dt) {
   for (const p of C.party) W.seen[p.m.id] = { x: C.x, y: C.y, t: simTime };
@@ -4028,10 +4028,11 @@ function caveSim(C, dt) {
       st.hp = 0; st.done = true; st.doneAt = simTime;
       if (st.t === 'boss') {
         const gold = C.loot + Math.round(rnd(50, 90) * Math.min(1.5, 1 + .04 * (lvlOf(W.xp) - 1))), win = C.party.filter(p => !p.out), lost = C.party.filter(p => p.out);
-        C.party.forEach((p, i) => { caveOut(C, p.m, i); if (p.out) { p.m.health = Math.max(p.m.health, 16); p.m.act = { type: 'down', phase: 'hurt', t: 0, helpT: 4 + i }; } else { p.m.health = Math.max(p.m.health, 48); p.m.act = { type: 'cavewin', phase: 'cheer', t: 0 }; } });
+        C.party.forEach((p, i) => { caveOut(C, p.m, i); if (p.out) { p.m.health = Math.max(p.m.health, 16); p.m.act = { type: 'down', phase: 'hurt', t: 0, helpT: 4 + i }; } else { p.m.health = Math.max(p.m.health, 48); const T = caveMeet(C), an = (i + .5) / C.party.length * 3.1416; p.m.act = { type: 'cavehome', phase: 'go', t: 0, spot: spotNear({ x: T.x + Math.cos(an) * 1.5, y: T.y + .5 + Math.sin(an) * 1.2 }, 1) || T }; } });   // out of the cave and straight home to the king
         const k = makeSack('gold', gold, win[0].m); k.treasure = true; if (C.food) win[0].m.meat += storeFood(C.food);
         C.state = 'won'; C.endT = 0; C.wonAt = simTime; C.gold = gold; C.chest = k; C.heroes = win.map(p => p.m); C.cer = undefined; addXP(30); sfx('win');
-        log(`🏆 Victory in the cave! ${win.map(p => p.m.name).join(', ')} slay the ${st.name} and come out with a chest of ${gold}g.${lost.length ? ' ' + lost.map(p => p.m.name).join(', ') + ' must be carried home.' : ''}`); toast(`Cave cleared! ${gold}g of treasure is on its way to the stash.`);
+        W.caves = W.caves.filter(c => c !== C); if (W.caveView === C) W.caveView = null; $('caveBar').hidden = true;   // the quest is done: the cave is gone from the land
+        log(`🏆 Victory in the cave! ${win.map(p => p.m.name).join(', ')} slay the ${st.name} and come out with a chest of ${gold}g. The cave falls in behind them, and they march home to their king.${lost.length ? ' ' + lost.map(p => p.m.name).join(', ') + ' must be carried home.' : ''}`); toast(`Cave cleared! ${gold}g of treasure is on its way to the stash.`);
       } else { if (Math.random() < .6) log(`In the cave, the ${st.name} is beaten. The men push deeper.`); next(); }
     } else if (!C.party.some(p => !p.out)) { C.state = 'failed'; C.endT = 0; log(`💀 The party is beaten back: the ${st.name} is too strong. ${C.party.length} men lie wounded inside and must be rescued. The fight for the cave goes on.`); toast('The party fell in the cave. Rescuers go in, and more men will follow!'); }
   }
@@ -4130,7 +4131,7 @@ function caveBack(Wd, Hh, FY) {                         // painted once: rock wa
   return c;
 }
 function drawCaveBar() {
-  const bar = $('caveBar'); if (bar.hidden) return; const C = W && ((W.caves || []).includes(W.caveView) ? W.caveView : W.cave); if (!C) { bar.hidden = true; return; }
+  const bar = $('caveBar'); if (bar.hidden) return; const C = W && ((W.caves || []).includes(W.caveView) ? W.caveView : W.cave); if (!C || C.state === 'won') { bar.hidden = true; return; }
   const cvs = $('caveCv'), g = cvs.getContext('2d'), Wd = cvs.width, Hh = cvs.height, FY = Hh - 16, t = performance.now() / 1000, n = C.stages.length;
   g.imageSmoothingEnabled = false; g.clearRect(0, 0, Wd, Hh);
   g.save(); g.globalAlpha = .1; g.drawImage(caveBack(Wd, Hh, FY), 0, 0); g.restore();   // a faint cave behind the action
@@ -4735,8 +4736,11 @@ function updateRaid(dt) {
   if (R.kept) { const pc = prisonCells(); if (pc && pc.cells.length * 2 > W.prisoners.length && !R.escort) R.kept = false; else return; }   // wait until there is room in the cells
   if (!R.escort && caps.every(e => e.act.phase === 'sit')) {
     if (!R.pile) R.pile = { x: caps[0].x, y: caps[0].y };
-    const L = W.archers.filter(b => standing(b) && b.health > 30 && !(b.act && ['aid', 'down', 'recover', 'bind'].includes(b.act.type)) && !(b.act && b.act.phase === 'sleep')).sort((p, q) => (p === leader() ? -1 : 0) - (q === leader() ? -1 : 0) || dist(p, R.pile) - dist(q, R.pile))[0];
+    const fit = b => standing(b) && !b.hidden && b.health > 30 && !(b.act && ['aid', 'down', 'recover', 'bind', 'dungeon', 'retrieve', 'guard'].includes(b.act.type)) && !(b.act && b.act.phase === 'sleep');
+    const boss = W.king && fit(W.king) ? W.king : W.archers.find(b => b.unit === 'commander' && fit(b));   // the king does not leave his castle for this: he orders a soldier to do it
+    const L = W.archers.filter(b => fit(b) && !b.king).sort((p, q) => dist(p, R.pile) - dist(q, R.pile))[0] || W.archers.filter(fit)[0];
     if (!L) return;
+    if (boss && boss !== L && !R.ordered) { R.ordered = true; say(boss, pick([`${L.name}! Rope the captives and march them to the cells!`, `Bind their hands, ${L.name}. To the dungeon with them!`]), 3.2, true); say(L, pick(['At once, sire!', 'They will not get away.']), 2.2, true); log(`${boss.king ? 'King ' : 'Commander '}${boss.name} orders ${L.name} to rope the ${caps.length} captive${caps.length > 1 ? 's' : ''} and march them to the cells.`); }
     const pc = prisonCells();
     if (L.act && L.act.type === 'hunt') L.act.party.forEach(endAct);
     endAct(L); L.act = { type: 'escort', phase: 'gather', t: 0, gate: prisonGate(pc), where: pc ? pc.where : 'the castle' }; R.escort = L;
